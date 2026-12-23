@@ -76,8 +76,9 @@ function parseOptions(raw: unknown, model: Record<string, unknown>): ChoiceOptio
     }
     else if (item && typeof item === 'object') {
       const rec = item as Record<string, unknown>
-      const value = resolveString(rec.value, model) || resolveString(rec.label, model)
-      const label = resolveString(rec.label, model) || value
+      const value = resolveString(rec.value ?? rec.id ?? rec.key, model)
+        || resolveString(rec.label ?? rec.text ?? rec.name ?? rec.title, model)
+      const label = resolveString(rec.label ?? rec.text ?? rec.name ?? rec.title, model) || value
       if (value) result.push({ label, value })
     }
   }
@@ -195,7 +196,7 @@ function SurfaceBody({
         )
 
       case 'Text': {
-        const text = resolveString(props.text, dataModel)
+        const text = resolveString(props.text ?? props.label ?? props.content, dataModel)
         const hint = typeof props.usageHint === 'string' ? props.usageHint : 'body'
         const style: CSSProperties = hint === 'h1'
           ? { fontSize: 17, fontWeight: 600, lineHeight: 1.35 }
@@ -291,7 +292,7 @@ function SurfaceBody({
       }
 
       case 'TextField': {
-        const label = resolveString(props.label, dataModel)
+        const label = resolveString(props.label ?? props.text ?? props.title, dataModel)
         const placeholder = resolveString(props.placeholder, dataModel)
         const valueProp = props.value ?? props.text
         const boundPath = extractBindingPath(valueProp) ?? `/${id}`
@@ -339,7 +340,7 @@ function SurfaceBody({
       }
 
       case 'CheckBox': {
-        const label = resolveString(props.label, dataModel)
+        const label = resolveString(props.label ?? props.text ?? props.title, dataModel)
         const boundPath = extractBindingPath(props.value) ?? `/${id}`
         const checked = resolveBoolean(props.value, dataModel) || resolveBoolean({ '@path': boundPath }, dataModel)
         return (
@@ -366,8 +367,8 @@ function SurfaceBody({
 
       case 'ChoicePicker':
       case 'MultipleChoice': {
-        const label = resolveString(props.label, dataModel)
-        const options = parseOptions(props.options, dataModel)
+        const label = resolveString(props.label ?? props.text ?? props.title, dataModel)
+        const options = parseOptions(props.options ?? props.choices ?? props.items, dataModel)
         const valueProp = props.value ?? props.selections
         const boundPath = extractBindingPath(valueProp) ?? `/${id}`
         const rawCurrent = resolveDynamicValue(valueProp, dataModel)
@@ -433,7 +434,7 @@ function SurfaceBody({
       }
 
       case 'Button': {
-        const label = resolveString(props.label, dataModel)
+        const label = resolveString(props.label ?? props.text ?? props.title, dataModel)
         const variant = typeof props.variant === 'string'
           ? props.variant
           : props.primary === true ? 'primary' : 'secondary'

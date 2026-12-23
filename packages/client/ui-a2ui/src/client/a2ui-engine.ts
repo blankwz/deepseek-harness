@@ -178,6 +178,10 @@ export function parseA2uiPayload(argsRaw: string): A2uiSurfacePayload | null {
       props = { ...item }
       delete props.id
       delete props.component
+      if (isRecord(item.props)) {
+        props = { ...item.props, ...props }
+        delete props.props
+      }
     }
     else if (isRecord(item.component)) {
       const firstKey = Object.keys(item.component)[0]
