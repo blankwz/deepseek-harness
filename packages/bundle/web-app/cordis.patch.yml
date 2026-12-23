@@ -404,6 +404,10 @@
     - id: ui-plugin-manager
       name: '@deepseek-ai/dsh-client-ui-plugin-manager'
 
+    # Seeflow visual Agent orchestrator: single sidebar entry opening Seeflow in the main panel.
+    - id: ui-seeflow
+      name: '@deepseek-ai/dsh-client-ui-seeflow'
+
     # Connector account sections on the Plugins page; CLI app plugins and MCP
     # connectors register their accounts with `ctx.connectorAccounts`.
     - id: ui-connector-account
