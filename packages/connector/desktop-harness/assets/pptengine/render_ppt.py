@@ -73,6 +73,8 @@ SUPPORTED_LAYOUTS = {
     "two_column",
     "cards_2x3",
     "cards_1x4_info",
+    "kpi_row",
+    "bar_chart",
     "table",
     "timeline_horiz",
     "tagline_bar",
@@ -141,7 +143,106 @@ def validate_spec(spec: Any) -> list[str]:
             img_path = slide.get("imagePath")
             if not isinstance(img_path, str) or not img_path.strip():
                 errors.append(f"Slide {idx} (image) requires a non-empty 'imagePath' string.")
+        elif layout == "kpi_row":
+            metrics = slide.get("metrics")
+            if not isinstance(metrics, list) or len(metrics) == 0:
+                errors.append(f"Slide {idx} (kpi_row) requires a non-empty 'metrics' array.")
+        elif layout == "bar_chart":
+            series = slide.get("series")
+            if not isinstance(series, list) or len(series) == 0:
+                errors.append(f"Slide {idx} (bar_chart) requires a non-empty 'series' array.")
     return errors
+
+
+def _resolve_image_path(img_path: str, spec_dir: Path | None) -> str | None:
+    if not img_path:
+        return None
+    p = Path(img_path)
+    if p.is_absolute():
+        return str(p) if p.exists() else None
+    if spec_dir is not None:
+        candidate = (spec_dir / p).resolve()
+        if candidate.exists():
+            return str(candidate)
+    return str(p.resolve()) if p.exists() else None
+
+
+def generate_bar_chart_image(
+    series: list[dict[str, Any]],
+    theme: dict[str, str],
+    out_path: Path,
+    unit: str = "",
+) -> Path | None:
+    """Render a clean 2x-DPI bar chart PNG using PIL (no matplotlib dependency)."""
+    try:
+        from PIL import Image, ImageDraw, ImageFont
+    except ImportError:
+        return None
+
+    items = []
+    for item in series[:8]:
+        label = str(item.get("label", ""))[:18]
+        try:
+            val = float(item.get("value", 0))
+        except (TypeError, ValueError):
+            val = 0.0
+        items.append((label, max(0.0, val)))
+    if not items:
+        return None
+
+    w, h = 1400, 760
+    img = Image.new("RGB", (w, h), color=hex_to_rgb(theme["surface"]))
+    draw = ImageDraw.Draw(img)
+    p_rgb = hex_to_rgb(theme["primary"])
+    s_rgb = hex_to_rgb(theme["secondary"])
+    a_rgb = hex_to_rgb(theme["accent"])
+    text_rgb = hex_to_rgb(theme["text"])
+    muted_rgb = hex_to_rgb(theme["muted"])
+    border_rgb = hex_to_rgb(theme["border"])
+
+    font_path_candidates = [
+        r"C:\Windows\Fonts\msyh.ttc",
+        r"C:\Windows\Fonts\msyh.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+    ]
+    font_file = next((fp for fp in font_path_candidates if os.path.exists(fp)), None)
+    try:
+        label_font = ImageFont.truetype(font_file, 24) if font_file else ImageFont.load_default()
+        val_font = ImageFont.truetype(font_file, 22) if font_file else ImageFont.load_default()
+    except Exception:
+        label_font = ImageFont.load_default()
+        val_font = ImageFont.load_default()
+
+    pad_l, pad_r, pad_t, pad_b = 90, 60, 70, 120
+    chart_w = w - pad_l - pad_r
+    chart_h = h - pad_t - pad_b
+    max_val = max((v for _, v in items), default=1.0) or 1.0
+
+    for step in range(5):
+        y = int(pad_t + chart_h * step / 4)
+        draw.line([(pad_l, y), (w - pad_r, y)], fill=border_rgb, width=2)
+        tick_val = max_val * (4 - step) / 4
+        tick_text = f"{tick_val:.0f}{unit}" if tick_val >= 10 else f"{tick_val:.1f}{unit}"
+        draw.text((12, y - 12), tick_text, fill=muted_rgb, font=val_font)
+
+    n = len(items)
+    slot_w = chart_w / n
+    bar_w = min(110, int(slot_w * 0.56))
+    palette = [p_rgb, s_rgb, a_rgb]
+    for idx, (label, val) in enumerate(items):
+        cx = int(pad_l + slot_w * (idx + 0.5))
+        bh = int((val / max_val) * chart_h)
+        x0 = cx - bar_w // 2
+        x1 = cx + bar_w // 2
+        y1 = pad_t + chart_h
+        y0 = max(pad_t, y1 - bh)
+        draw.rounded_rectangle([(x0, y0), (x1, y1)], radius=8, fill=palette[idx % len(palette)])
+        v_text = f"{val:g}{unit}"
+        draw.text((x0, max(16, y0 - 34)), v_text, fill=text_rgb, font=val_font)
+        draw.text((max(pad_l, x0 - 10), y1 + 18), label, fill=text_rgb, font=label_font)
+
+    img.save(out_path)
+    return out_path
 
 
 def generate_pil_assets(theme: dict[str, str], work_dir: Path) -> dict[str, Path]:
@@ -318,6 +419,8 @@ def render_with_com(
     assets: dict[str, Path],
     backend: str,
     export_pdf: bool,
+    spec_dir: Path | None = None,
+    work_dir: Path | None = None,
 ) -> dict[str, Any]:
     import pythoncom
     import win32com.client
@@ -490,14 +593,73 @@ def render_with_com(
                 if notes:
                     _com_add_textbox(slide, 80, 330, 800, 140, notes, font, 16, theme["text"], align=2)
 
+            elif stype == "kpi_row":
+                metrics = sdata.get("metrics", [])
+                count = max(1, min(len(metrics), 4))
+                gap = 20.0
+                card_w = (864.0 - gap * (count - 1)) / count
+                for m_idx, metric in enumerate(metrics[:count]):
+                    x = 48.0 + m_idx * (card_w + gap)
+                    rect = slide.Shapes.AddShape(5, x, content_top + 20, card_w, 260)
+                    rect.Fill.Solid()
+                    rect.Fill.ForeColor.RGB = rgb_to_ole(hex_to_rgb(theme["surface"]))
+                    rect.Line.ForeColor.RGB = rgb_to_ole(hex_to_rgb(theme["border"]))
+                    rect.Line.Weight = 1.0
+                    accent = slide.Shapes.AddShape(1, x, content_top + 20, card_w, 6)
+                    accent.Fill.Solid()
+                    accent.Fill.ForeColor.RGB = rgb_to_ole(hex_to_rgb(theme["primary"]))
+                    accent.Line.Visible = 0
+                    _com_add_textbox(
+                        slide, x + 12, content_top + 48, card_w - 24, 34,
+                        str(metric.get("label", "")), font, 14, theme["muted"], bold=True, align=2,
+                    )
+                    _com_add_textbox(
+                        slide, x + 12, content_top + 100, card_w - 24, 70,
+                        str(metric.get("value", "")), font, 34, theme["primary"], bold=True, align=2,
+                    )
+                    delta = str(metric.get("delta", ""))
+                    if delta:
+                        _com_add_textbox(
+                            slide, x + 12, content_top + 185, card_w - 24, 60,
+                            delta, font, 13, theme["accent"], bold=False, align=2,
+                        )
+                footnote = str(sdata.get("body", ""))
+                if footnote:
+                    _com_add_textbox(slide, 48, content_top + 310, 864, 70, footnote, font, 14, theme["muted"])
+
+            elif stype == "bar_chart":
+                series = sdata.get("series", [])
+                unit = str(sdata.get("unit", ""))
+                summary_bullets = sdata.get("bullets", [])
+                chart_file = (work_dir or output_path.parent) / f"chart_{idx}.png"
+                generated = generate_bar_chart_image(series, theme, chart_file, unit=unit)
+                if generated and generated.exists():
+                    chart_w = 560.0 if summary_bullets else 820.0
+                    il, it, iw, ih = _fit_image_box(str(generated), 48.0, content_top, chart_w, 360.0)
+                    slide.Shapes.AddPicture(str(generated.resolve()), 0, -1, il, it, iw, ih)
+                if summary_bullets:
+                    _com_add_card(
+                        slide, 632.0, content_top, 280.0, 360.0,
+                        str(sdata.get("summaryTitle", "Key Insights")),
+                        "\n".join(f"- {b}" for b in summary_bullets),
+                        theme,
+                    )
+
             elif stype == "image":
-                img_path = str(sdata.get("imagePath", ""))
+                img_path = _resolve_image_path(str(sdata.get("imagePath", "")), spec_dir)
                 caption = str(sdata.get("caption", ""))
-                if img_path and os.path.exists(img_path):
+                if img_path:
                     il, it, iw, ih = _fit_image_box(img_path, 80.0, content_top, 800.0, 340.0)
                     slide.Shapes.AddPicture(str(Path(img_path).resolve()), 0, -1, il, it, iw, ih)
                 if caption:
                     _com_add_textbox(slide, 80, 456, 800, 36, caption, font, 14, theme["muted"], align=2)
+
+            notes_text = str(sdata.get("notes", "")).strip()
+            if notes_text:
+                try:
+                    slide.NotesPage.Shapes.Placeholders(2).TextFrame.TextRange.Text = notes_text
+                except Exception:
+                    pass
 
             # Footer page number
             _com_add_textbox(slide, 860, 505, 60, 24, f"{idx}/{len(slides_data)}", font, 11, theme["muted"], align=3)
@@ -542,9 +704,12 @@ def render_with_pptx(
     output_path: Path,
     theme: dict[str, str],
     assets: dict[str, Path],
+    spec_dir: Path | None = None,
+    work_dir: Path | None = None,
 ) -> dict[str, Any]:
     from pptx import Presentation
     from pptx.dml.color import RGBColor
+    from pptx.enum.shapes import MSO_SHAPE
     from pptx.util import Inches, Pt
 
     prs = Presentation()
@@ -555,6 +720,8 @@ def render_with_pptx(
     p_rgb = RGBColor(*hex_to_rgb(theme["primary"]))
     t_rgb = RGBColor(*hex_to_rgb(theme["text"]))
     m_rgb = RGBColor(*hex_to_rgb(theme["muted"]))
+    surf_rgb = RGBColor(*hex_to_rgb(theme["surface"]))
+    border_rgb = RGBColor(*hex_to_rgb(theme["border"]))
 
     slides_data = spec.get("slides", [])
     for idx, sdata in enumerate(slides_data, start=1):
@@ -614,14 +781,74 @@ def render_with_pptx(
 
         elif stype in ("cards_2x3", "cards_1x4_info"):
             cards = sdata.get("cards", [])
-            text_lines = [f"- {c.get('title', '')}: {c.get('body', '')}" for c in cards]
-            bb = slide.shapes.add_textbox(Inches(0.8), Inches(1.6), Inches(11.7), Inches(5.0))
-            bb.text_frame.word_wrap = True
-            bp = bb.text_frame.paragraphs[0]
-            bp.text = "\n".join(text_lines)
-            bp.font.name = theme["font"]
-            bp.font.size = Pt(16)
-            bp.font.color.rgb = t_rgb
+            cols = 3 if stype == "cards_2x3" else 4
+            rows = 2 if stype == "cards_2x3" else 1
+            gap_in = 0.25
+            margin_in = 0.65
+            card_w = (13.333 - margin_in * 2 - gap_in * (cols - 1)) / cols
+            card_h = (5.2 - gap_in * (rows - 1)) / rows
+            for cidx, card in enumerate(cards[: cols * rows]):
+                r = cidx // cols
+                c = cidx % cols
+                cx = margin_in + c * (card_w + gap_in)
+                cy = 1.6 + r * (card_h + gap_in)
+                box = slide.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(cx), Inches(cy), Inches(card_w), Inches(card_h))
+                box.fill.solid()
+                box.fill.fore_color.rgb = surf_rgb
+                box.line.color.rgb = border_rgb
+                tf_c = box.text_frame
+                tf_c.word_wrap = True
+                p0 = tf_c.paragraphs[0]
+                p0.text = str(card.get("title", ""))
+                p0.font.name = theme["font"]
+                p0.font.size = Pt(15)
+                p0.font.bold = True
+                p0.font.color.rgb = p_rgb
+                p1 = tf_c.add_paragraph()
+                p1.text = str(card.get("body", ""))
+                p1.font.name = theme["font"]
+                p1.font.size = Pt(12)
+                p1.font.color.rgb = t_rgb
+
+        elif stype == "kpi_row":
+            metrics = sdata.get("metrics", [])
+            count = max(1, min(len(metrics), 4))
+            gap_in = 0.25
+            card_w = (12.0 - gap_in * (count - 1)) / count
+            for m_idx, metric in enumerate(metrics[:count]):
+                cx = 0.65 + m_idx * (card_w + gap_in)
+                box = slide.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(cx), Inches(1.8), Inches(card_w), Inches(3.5))
+                box.fill.solid()
+                box.fill.fore_color.rgb = surf_rgb
+                box.line.color.rgb = border_rgb
+                tf_m = box.text_frame
+                tf_m.word_wrap = True
+                p0 = tf_m.paragraphs[0]
+                p0.text = str(metric.get("label", ""))
+                p0.font.name = theme["font"]
+                p0.font.size = Pt(14)
+                p0.font.color.rgb = m_rgb
+                p1 = tf_m.add_paragraph()
+                p1.text = str(metric.get("value", ""))
+                p1.font.name = theme["font"]
+                p1.font.size = Pt(32)
+                p1.font.bold = True
+                p1.font.color.rgb = p_rgb
+                delta = str(metric.get("delta", ""))
+                if delta:
+                    p2 = tf_m.add_paragraph()
+                    p2.text = delta
+                    p2.font.name = theme["font"]
+                    p2.font.size = Pt(12)
+                    p2.font.color.rgb = t_rgb
+
+        elif stype == "bar_chart":
+            series = sdata.get("series", [])
+            unit = str(sdata.get("unit", ""))
+            chart_file = (work_dir or output_path.parent) / f"chart_{idx}.png"
+            generated = generate_bar_chart_image(series, theme, chart_file, unit=unit)
+            if generated and generated.exists():
+                slide.shapes.add_picture(str(generated.resolve()), Inches(0.8), Inches(1.6), width=Inches(11.5))
 
         elif stype == "timeline_horiz":
             steps = sdata.get("steps", [])
@@ -646,9 +873,9 @@ def render_with_pptx(
             bp.font.color.rgb = p_rgb
 
         elif stype == "image":
-            img_path = str(sdata.get("imagePath", ""))
+            img_path = _resolve_image_path(str(sdata.get("imagePath", "")), spec_dir)
             caption = str(sdata.get("caption", ""))
-            if img_path and os.path.exists(img_path):
+            if img_path:
                 slide.shapes.add_picture(str(Path(img_path).resolve()), Inches(1.1), Inches(1.6), width=Inches(11.1))
             if caption:
                 cb = slide.shapes.add_textbox(Inches(1.1), Inches(6.4), Inches(11.1), Inches(0.5))
@@ -670,6 +897,13 @@ def render_with_pptx(
                 for r_idx, row in enumerate(rows_data, start=1):
                     for c_idx in range(len(columns)):
                         tbl.cell(r_idx, c_idx).text = str(row[c_idx]) if c_idx < len(row) else ""
+
+        notes_text = str(sdata.get("notes", "")).strip()
+        if notes_text:
+            try:
+                slide.notes_slide.notes_text_frame.text = notes_text
+            except Exception:
+                pass
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
     prs.save(str(output_path.resolve()))
@@ -759,7 +993,8 @@ def main() -> int:
     output_path = Path(args.output)
     try:
         with tempfile.TemporaryDirectory(prefix="dsh-pptengine-") as tmp_dir:
-            assets = generate_pil_assets(theme, Path(tmp_dir))
+            tmp_path = Path(tmp_dir)
+            assets = generate_pil_assets(theme, tmp_path)
             if backend in ("wps", "office"):
                 result = render_with_com(
                     spec=spec,
@@ -768,9 +1003,18 @@ def main() -> int:
                     assets=assets,
                     backend=backend,
                     export_pdf=not args.no_pdf,
+                    spec_dir=spec_path.parent,
+                    work_dir=tmp_path,
                 )
             else:
-                result = render_with_pptx(spec=spec, output_path=output_path, theme=theme, assets=assets)
+                result = render_with_pptx(
+                    spec=spec,
+                    output_path=output_path,
+                    theme=theme,
+                    assets=assets,
+                    spec_dir=spec_path.parent,
+                    work_dir=tmp_path,
+                )
     except Exception as exc:
         print(json.dumps({"ok": False, "backend": backend, "error": str(exc)}, ensure_ascii=False))
         return 1

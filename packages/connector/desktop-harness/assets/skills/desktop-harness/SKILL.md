@@ -24,6 +24,6 @@ Use this skill when automating local desktop applications or building complex Of
    - Before invoking heavy desktop COM rendering (such as multi-slide PPT generation or batch image/vector exports), render a concise A2UI confirmation card (`render_a2ui`) letting the user confirm the outline, theme preset, or output parameters.
 2. **Execute Real Backend**:
    - For JSON-driven presentations, write `slides.json`, validate with `desktop_harness_render_ppt(..., dryRun: true)`, then render with `desktop_harness_render_ppt`.
-   - For other desktop software, invoke `cli-anything-<app> ... --json` through PowerShell/Bash.
+   - For installed `cli-anything-*` software, prefer `desktop_harness_exec(target, args)` (passes argv array directly without shell quoting issues, resolves binaries even in Python `Scripts/`, and auto-parses JSON stdout).
 3. **Visual Inspection Loop**:
    - After rendering `.pptx` / `.pdf` / images, call `document_render` (from `office` skill) to inspect pages visually and fix any text overflow or layout issues before delivering.

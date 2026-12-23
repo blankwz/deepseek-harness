@@ -179,6 +179,20 @@ describe('@deepseek-ai/dsh-desktop-harness', () => {
       const loaded = await ctx.skills.get('harness-demo')
       expect(loaded?.content).toContain('cli-anything-demo')
       expect(loaded?.content).toContain(cliFile)
+      expect(loaded?.content).toContain('demo-cli help output')
+
+      const execTool = ctx.tools.get('desktop_harness_exec')
+      expect(execTool).toBeDefined()
+      const execOut = await execTool!.execute({ target: 'demo', args: ['--help'] }, {} as never)
+      const parsedExec = JSON.parse(String(execOut)) as { ok?: boolean; stdout?: string; exitCode?: number }
+      expect(parsedExec.ok).toBe(true)
+      expect(parsedExec.exitCode).toBe(0)
+      expect(parsedExec.stdout).toContain('demo-cli help output')
+
+      const unknownOut = await execTool!.execute({ target: 'nonexistent-app', args: ['--help'] }, {} as never)
+      const parsedUnknown = JSON.parse(String(unknownOut)) as { ok?: boolean; error?: string }
+      expect(parsedUnknown.ok).toBe(false)
+      expect(parsedUnknown.error).toContain('not installed')
 
       // Add a second CLI after startup and refresh via desktop_harness_status(refresh: true).
       const hotFile = join(binDir, `cli-anything-hotload${ext}`)
@@ -237,9 +251,44 @@ describe('@deepseek-ai/dsh-desktop-harness', () => {
       const parsedSchema = JSON.parse(String(badSchemaOut)) as { ok?: boolean; validationErrors?: string[] }
       expect(parsedSchema.ok).toBe(false)
       expect(parsedSchema.validationErrors?.[0]).toContain('columns')
+
+      // Validate all 12 supported slide layouts + speaker notes via dryRun.
+      const fullSpecPath = join(dir, 'all-12-layouts.json')
+      await writeFile(fullSpecPath, JSON.stringify({
+        theme: 'emerald_green',
+        slides: [
+          { type: 'cover', title: 'Cover', subtitle: 'Sub', notes: 'Opening note' },
+          { type: 'section', title: 'Part 1' },
+          { type: 'content', title: 'Bullets', bullets: ['A', 'B'] },
+          { type: 'two_column', title: 'Compare', left: { title: 'L', bullets: ['1'] }, right: { title: 'R', bullets: ['2'] } },
+          { type: 'cards_2x3', title: 'Grid', cards: [{ title: 'C1', body: 'B1' }] },
+          { type: 'cards_1x4_info', title: 'Info', cards: [{ title: 'I1', body: 'B1' }] },
+          { type: 'kpi_row', title: 'KPIs', metrics: [{ label: 'Latency', value: '95ms', delta: '-77%' }] },
+          { type: 'bar_chart', title: 'Growth', unit: '%', series: [{ label: 'Q1', value: 12 }, { label: 'Q2', value: 28 }] },
+          { type: 'table', title: 'Table', columns: ['K', 'V'], rows: [['a', '1']] },
+          { type: 'timeline_horiz', title: 'Timeline', steps: [{ label: 'S1', detail: 'D1' }] },
+          { type: 'tagline_bar', title: 'Takeaway', tagline: 'Ship fast' },
+          { type: 'image', title: 'Diagram', imagePath: 'chart.png', caption: 'Fig 1' },
+        ],
+      }), 'utf8')
+      const fullOut = await renderTool!.execute({
+        specPath: fullSpecPath,
+        outputPath: join(dir, 'full.pptx'),
+        dryRun: true,
+      }, {} as never)
+      const parsedFull = JSON.parse(String(fullOut)) as { ok?: boolean; dryRun?: boolean; slideCount?: number }
+      expect(parsedFull.ok).toBe(true)
+      expect(parsedFull.dryRun).toBe(true)
+      expect(parsedFull.slideCount).toBe(12)
     } finally {
       await ctx.fiber.dispose()
       await rm(dir, { recursive: true, force: true })
     }
+  })
+
+  it('resolves default Config({}) cleanly for zero-config cordis.patch.yml mounting', () => {
+    const resolved = DesktopHarness.Config({})
+    expect(resolved.exposeUnavailable).toBe(false)
+    expect(resolved.renderTimeoutMs).toBe(120000)
   })
 })

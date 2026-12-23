@@ -46,11 +46,60 @@ Prefer the bundled `desktop_harness_render_ppt` tool over hand-coding low-level 
       "title": "Roadmap",
       "steps": [{ "label": "Phase 1", "detail": "MVP" }]
     },
+    {
+      "type": "kpi_row",
+      "title": "Q4 Highlights",
+      "metrics": [
+        { "label": "Revenue", "value": "$4.2M", "delta": "+18% YoY" },
+        { "label": "Latency", "value": "95ms", "delta": "-77% vs Q3" }
+      ],
+      "notes": "Highlight latency reduction first."
+    },
+    {
+      "type": "bar_chart",
+      "title": "Quarterly Growth",
+      "unit": "%",
+      "series": [
+        { "label": "Q1", "value": 12 },
+        { "label": "Q2", "value": 19 },
+        { "label": "Q3", "value": 28 },
+        { "label": "Q4", "value": 36 }
+      ],
+      "bullets": ["Consistent quarter-over-quarter acceleration"]
+    },
     { "type": "tagline_bar", "title": "Summary", "tagline": "One-line takeaway", "body": "Supporting note" }
   ]
 }
 ```
-Supported slide types: `cover`, `section`, `content`, `two_column`, `cards_2x3`, `cards_1x4_info`, `table`, `timeline_horiz`, `tagline_bar`, `image`.
+Supported slide types (12): `cover`, `section`, `content`, `two_column`, `cards_2x3`, `cards_1x4_info`, `kpi_row`, `bar_chart`, `table`, `timeline_horiz`, `tagline_bar`, `image`.
+Every slide supports an optional `"notes"` field for speaker notes; `imagePath` resolves relative to the `slides.json` directory first.
+
+### A2UI Pre-Render Confirmation Card Template
+When user preferences are open, call `render_a2ui` before running `desktop_harness_render_ppt`:
+```json
+{
+  "surfaceId": "ppt-plan-confirm",
+  "title": "Confirm Presentation Plan",
+  "components": [
+    { "id": "root", "component": "Column", "children": ["theme", "pdf", "confirm"] },
+    {
+      "id": "theme",
+      "component": "ChoicePicker",
+      "label": "Visual Theme",
+      "value": { "@path": "/theme" },
+      "options": [
+        { "label": "Academic Blue", "value": "academic_blue" },
+        { "label": "Emerald Green", "value": "emerald_green" },
+        { "label": "Crimson Red", "value": "crimson_red" },
+        { "label": "Slate Dark", "value": "slate_dark" }
+      ]
+    },
+    { "id": "pdf", "component": "CheckBox", "label": "Export sibling PDF for visual verification", "value": { "@path": "/exportPdf" } },
+    { "id": "confirm", "component": "Button", "label": "Render Presentation", "variant": "primary", "action": "render_ppt_confirmed" }
+  ],
+  "dataModel": { "theme": "academic_blue", "exportPdf": true }
+}
+```
 
 ## 2. Direct `cli-anything-wps` CLI Commands (when installed on PATH)
 - Writer (Word): `cli-anything-wps document new --type writer --name "report"`

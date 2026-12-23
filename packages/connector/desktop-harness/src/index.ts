@@ -36,11 +36,38 @@ const BUILTIN_SKILL_MAP: Readonly<Record<BuiltinHarnessId, string>> = {
 const DESKTOP_HARNESS_ROUTING_PROMPT = [
   '[Desktop Control Policy - CLI Harness First]',
   'When operating desktop applications or generating rich Office/design deliverables on this host, follow this 3-tier priority:',
-  '1. L1 Structured CLI Harness (Preferred): Use `desktop_harness_status` to verify installed desktop harnesses, load the matching `harness-*` or `desktop-harness` skill on demand, and invoke `cli-anything-* --json` or `desktop_harness_render_ppt` instead of pixel clicking.',
+  '1. L1 Structured CLI Harness (Preferred): Use `desktop_harness_status` to verify installed desktop harnesses, load the matching `harness-*` or `desktop-harness` skill on demand, and invoke `desktop_harness_exec` (passing argv array + `--json`) or `desktop_harness_render_ppt` instead of pixel clicking.',
   '2. L2 Protocol / Headless Engines: Use MCP servers, HTTP APIs, or `office-kit` (`document_render`, `document_convert`, `document_recalculate`) when no local GUI harness is needed.',
   '3. L3 Visual CUA (Fallback Only): Use desktop screenshot/mouse CUA only when the target application has no CLI, COM, or API harness.',
   'Before running heavy COM rendering (e.g., multi-slide PPT generation), prefer presenting a concise outline/theme confirmation card with `render_a2ui` if user preferences are open, and after rendering inspect output pages via `document_render`.',
 ].join('\n')
+
+const MAX_CLI_OUTPUT_BYTES = 262_144
+
+async function execHarnessBinary(
+  cliPath: string,
+  args: readonly string[],
+  options: { cwd?: string; timeout: number; signal?: AbortSignal | undefined },
+): Promise<{ stdout: string; stderr: string }> {
+  const isWinBatch = process.platform === 'win32' && /\.(cmd|bat)$/iu.test(cliPath)
+  if (isWinBatch) {
+    const comspec = process.env.ComSpec || 'cmd.exe'
+    return execFileAsync(comspec, ['/d', '/c', cliPath, ...args], {
+      cwd: options.cwd,
+      timeout: options.timeout,
+      maxBuffer: MAX_CLI_OUTPUT_BYTES * 2,
+      windowsHide: true,
+      signal: options.signal,
+    })
+  }
+  return execFileAsync(cliPath, [...args], {
+    cwd: options.cwd,
+    timeout: options.timeout,
+    maxBuffer: MAX_CLI_OUTPUT_BYTES * 2,
+    windowsHide: true,
+    signal: options.signal,
+  })
+}
 
 /** Configuration for @deepseek-ai/dsh-desktop-harness. */
 export interface Config {
@@ -144,9 +171,8 @@ export function apply(ctx: Context, config: ResolvedConfig): void {
 
   async function readCliHelpSnippet(cliPath: string, signal?: AbortSignal): Promise<string | null> {
     try {
-      const { stdout } = await execFileAsync(cliPath, ['--help'], {
+      const { stdout } = await execHarnessBinary(cliPath, ['--help'], {
         timeout: 3000,
-        windowsHide: true,
         signal,
       })
       const trimmed = stdout.trim()
@@ -334,6 +360,93 @@ export function apply(ctx: Context, config: ResolvedConfig): void {
         return JSON.stringify(report, null, 2)
       },
     })), 'desktop-harness: desktop_harness_status tool')
+
+    toolCtx.effect(() => toolCtx.tools.register(defineTool({
+      name: 'desktop_harness_exec',
+      description: 'Execute a verified installed cli-anything-* desktop harness directly by target id (e.g. "wps", "zotero", "photoshop", or any auto-discovered harness) using an argv array without shell quoting issues.',
+      parameters: {
+        target: {
+          type: 'string',
+          required: true,
+          description: 'Harness target id from desktop_harness_status (e.g. "wps", "zotero", "photoshop", "demo").',
+        },
+        args: {
+          type: 'array',
+          required: true,
+          items: { type: 'string' },
+          description: 'CLI argument list passed directly as argv (prefer including "--json" when supported).',
+        },
+        cwd: {
+          type: 'string',
+          description: 'Optional working directory (relative paths resolve against the active session workspace).',
+        },
+        timeoutMs: {
+          type: 'number',
+          description: 'Optional execution timeout in milliseconds (1000-300000, default 60000).',
+        },
+      },
+      output: {
+        schema: { type: 'string' },
+        render: (_args, value) => [{ type: 'text', text: value }],
+      },
+      async execute(args, exec) {
+        const report = await getProbe(false)
+        const targetId = args.target.trim().toLowerCase().replace(/^cli-anything-/u, '')
+        const entry = report.targets[targetId]
+        if (!entry?.cliPath) {
+          return JSON.stringify({
+            ok: false,
+            target: targetId,
+            error: `CLI harness "${targetId}" is not installed or not discovered. Run desktop_harness_status(refresh: true) to inspect available targets.`,
+          })
+        }
+
+        const baseDir = await resolveSessionBaseDir(exec)
+        const runCwd = typeof args.cwd === 'string' && args.cwd.length > 0 ? resolve(baseDir, args.cwd) : baseDir
+        const timeout = typeof args.timeoutMs === 'number' && Number.isFinite(args.timeoutMs)
+          ? Math.min(300000, Math.max(1000, Math.floor(args.timeoutMs)))
+          : 60000
+        const argv = Array.isArray(args.args) ? args.args : []
+
+        try {
+          const { stdout, stderr } = await execHarnessBinary(entry.cliPath, argv, {
+            cwd: runCwd,
+            timeout,
+            signal: exec.signal,
+          })
+          const trimmedOut = stdout.trim().slice(0, MAX_CLI_OUTPUT_BYTES)
+          const trimmedErr = stderr.trim().slice(0, 16_384)
+          let parsedJson: unknown
+          if (trimmedOut.startsWith('{') || trimmedOut.startsWith('[')) {
+            try {
+              parsedJson = JSON.parse(trimmedOut)
+            } catch {
+              // Keep raw stdout when output is not valid JSON.
+            }
+          }
+          return JSON.stringify({
+            ok: true,
+            target: targetId,
+            cli: entry.cliName,
+            exitCode: 0,
+            json: parsedJson,
+            stdout: parsedJson === undefined ? trimmedOut : undefined,
+            stderr: trimmedErr || undefined,
+          })
+        } catch (error) {
+          const err = error as { stdout?: string; stderr?: string; code?: number | string; message?: string }
+          return JSON.stringify({
+            ok: false,
+            target: targetId,
+            cli: entry.cliName,
+            exitCode: typeof err.code === 'number' ? err.code : null,
+            error: err.message ?? String(error),
+            stdout: typeof err.stdout === 'string' ? err.stdout.trim().slice(0, 16_384) || undefined : undefined,
+            stderr: typeof err.stderr === 'string' ? err.stderr.trim().slice(0, 16_384) || undefined : undefined,
+          })
+        }
+      },
+    })), 'desktop-harness: desktop_harness_exec tool')
 
     toolCtx.effect(() => toolCtx.tools.register(defineTool({
       name: 'desktop_harness_render_ppt',
