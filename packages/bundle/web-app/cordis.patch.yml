@@ -380,6 +380,10 @@
     - id: ui-sidebar-files
       name: '@deepseek-ai/dsh-client-ui-sidebar-files'
 
+    # QuickBash-compatible project command runner in the right sidebar + chat fence quick-add.
+    - id: ui-sidebar-runner
+      name: '@deepseek-ai/dsh-client-ui-sidebar-runner'
+
     - id: ui-settings
       name: '@deepseek-ai/dsh-client-ui-settings'
 
