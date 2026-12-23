@@ -63,6 +63,7 @@ describe('@deepseek-ai/dsh-desktop-harness', () => {
       const catalog = await ctx.skills.list()
       const skillNames = catalog.map(s => s.name)
       expect(skillNames).toContain('desktop-harness')
+      expect(skillNames).toContain('harness-builder')
       expect(skillNames).toContain('harness-wps')
       expect(skillNames).toContain('harness-zotero')
       expect(skillNames).toContain('harness-photoshop')
@@ -71,6 +72,9 @@ describe('@deepseek-ai/dsh-desktop-harness', () => {
       const loadedMaster = await ctx.skills.get('desktop-harness')
       expect(loadedMaster?.content).toContain('3-Tier Execution Priority')
       expect(loadedMaster?.content).toContain('Host Probe Snapshot')
+
+      const loadedBuilder = await ctx.skills.get('harness-builder')
+      expect(loadedBuilder?.content).toContain('7-Phase Construction Workflow')
 
       const assembled = await ctx.systemPrompt.assemble({})
       const promptText = assembled.sections.map(s => s.text).join('\n')

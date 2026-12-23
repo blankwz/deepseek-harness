@@ -292,12 +292,14 @@ export function apply(ctx: Context, config: ResolvedConfig): void {
         const report = await getProbe(false)
         const candidates: SkillCandidate[] = []
 
-        const master = await readBundledSkill('desktop-harness', options.signal)
-        if (master) {
-          const directory = join(skillsRoot, 'desktop-harness')
+        const alwaysBundled = ['desktop-harness', 'harness-builder'] as const
+        for (const bundledName of alwaysBundled) {
+          const parsed = await readBundledSkill(bundledName, options.signal)
+          if (!parsed) continue
+          const directory = join(skillsRoot, bundledName)
           candidates.push({
-            name: 'desktop-harness',
-            description: master.description,
+            name: bundledName,
+            description: parsed.description,
             invocation: { modelInvocable: true, userInvocable: true },
             provider: providerName,
             source: 'bundled',
@@ -354,6 +356,14 @@ export function apply(ctx: Context, config: ResolvedConfig): void {
           return {
             ...summary,
             content: `${fresh.content}\n\n${formatProbeSummaryMarkdown(latest)}`,
+          }
+        }
+        if (candidate.name === 'harness-builder') {
+          const fresh = await readBundledSkill('harness-builder', options.signal)
+          if (!fresh) return undefined
+          return {
+            ...summary,
+            content: fresh.content,
           }
         }
         const targetId = candidate.name.replace(/^harness-/u, '')
