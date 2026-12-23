@@ -11,6 +11,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-host-webserver'
 import type {} from '@deepseek-ai/dsh-system-prompt'
@@ -38,6 +39,11 @@ export interface ActiveSeeflowAgent {
   edgeCount: number
   systemPrompt: string
   updatedAt: string
+  skillBroker?: Record<string, unknown> | null
+}
+
+interface ActiveSkillBrokerHandle {
+  stop(): Promise<void> | void
 }
 
 type ConnectionState = 'connected' | 'starting' | 'offline'
@@ -48,6 +54,8 @@ interface BridgeRuntime {
   lastError: string | null
   recentOutput: string[]
   activeAgent: ActiveSeeflowAgent | null
+  activeSkillBroker: ActiveSkillBrokerHandle | null
+  skillBrokerStatus: { active: boolean; entryCount: number; error: string | null }
 }
 
 function resolveDefaultRepoDir(): string {
@@ -85,6 +93,7 @@ function readActiveAgent(): ActiveSeeflowAgent | null {
       edgeCount: typeof raw.edgeCount === 'number' ? raw.edgeCount : 0,
       systemPrompt: raw.systemPrompt,
       updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : new Date().toISOString(),
+      skillBroker: raw.skillBroker && typeof raw.skillBroker === 'object' ? raw.skillBroker : null,
     }
   }
   catch {
@@ -332,6 +341,7 @@ async function buildStatusPayload(runtime: BridgeRuntime): Promise<Record<string
         nodeCount: runtime.activeAgent.nodeCount,
         edgeCount: runtime.activeAgent.edgeCount,
         updatedAt: runtime.activeAgent.updatedAt,
+        skillBroker: runtime.skillBrokerStatus,
       }
       : null,
     config,
@@ -346,7 +356,69 @@ export function apply(ctx: Context): void {
     lastError: null,
     recentOutput: [],
     activeAgent: readActiveAgent(),
+    activeSkillBroker: null,
+    skillBrokerStatus: { active: false, entryCount: 0, error: null },
   }
+
+  const stopSkillBroker = async (): Promise<void> => {
+    const prev = runtime.activeSkillBroker
+    runtime.activeSkillBroker = null
+    runtime.skillBrokerStatus = { active: false, entryCount: 0, error: null }
+    if (prev) {
+      try {
+        await prev.stop()
+      }
+      catch {
+        // ignore cleanup error
+      }
+    }
+  }
+
+  const syncSkillBroker = async (): Promise<void> => {
+    await stopSkillBroker()
+    const brokerCfg = runtime.activeAgent?.skillBroker
+    if (!brokerCfg || typeof brokerCfg !== 'object') return
+    const cfg = readConfig()
+    const pluginPath = join(cfg.seeflowRepoDir, 'plugins', 'seeflow', 'lib', 'skill-broker.js')
+    if (!existsSync(pluginPath)) {
+      runtime.skillBrokerStatus = { active: false, entryCount: 0, error: `skill-broker.js not found at ${pluginPath}` }
+      return
+    }
+    try {
+      const mod = await import(pathToFileURL(pluginPath).href) as {
+        default?: new (c: unknown, conf: Record<string, unknown>) => ActiveSkillBrokerHandle & { catalog?: unknown[] }
+      }
+      const BrokerCtor = mod.default
+      if (typeof BrokerCtor !== 'function') {
+        runtime.skillBrokerStatus = { active: false, entryCount: 0, error: 'skill-broker.js missing default export' }
+        return
+      }
+      const instance = new BrokerCtor(ctx, {
+        ...brokerCfg,
+        'x-seeflow': { node: typeof brokerCfg.node === 'string' ? brokerCfg.node : 'skill-broker', config: brokerCfg },
+      })
+      runtime.activeSkillBroker = instance
+      runtime.skillBrokerStatus = {
+        active: true,
+        entryCount: Array.isArray(instance.catalog) ? instance.catalog.length : 0,
+        error: null,
+      }
+    }
+    catch (err) {
+      runtime.skillBrokerStatus = {
+        active: false,
+        entryCount: 0,
+        error: err instanceof Error ? err.message : String(err),
+      }
+    }
+  }
+
+  ctx.inject(['skills' as never], () => {
+    void syncSkillBroker()
+    ctx.effect(() => () => {
+      void stopSkillBroker()
+    }, 'ui-seeflow: skill-broker lifecycle')
+  })
 
   ctx.inject(['systemPrompt'], (spCtx) => {
     spCtx.effect(() => spCtx.systemPrompt.section({
@@ -453,10 +525,14 @@ export function apply(ctx: Context): void {
             edgeCount: typeof body.edgeCount === 'number' ? body.edgeCount : 0,
             systemPrompt: body.systemPrompt,
             updatedAt: new Date().toISOString(),
+            skillBroker: body.skillBroker && typeof body.skillBroker === 'object'
+              ? body.skillBroker as Record<string, unknown>
+              : null,
           }
           runtime.activeAgent = agent
           const dshPatchYaml = typeof body.dshPatchYaml === 'string' ? body.dshPatchYaml : null
           writeActiveAgent(agent, dshPatchYaml)
+          await syncSkillBroker()
           const cfg = readConfig()
           if (cfg.lastGraphId !== agent.id) {
             writeConfig({ ...cfg, lastGraphId: agent.id })
@@ -475,6 +551,7 @@ export function apply(ctx: Context): void {
           }
           runtime.activeAgent = null
           writeActiveAgent(null)
+          await stopSkillBroker()
           sendJson(res, 200, { ok: true, ...(await buildStatusPayload(runtime)) })
         },
       })

@@ -278,7 +278,7 @@ export function SeeflowOrchestratorPage({ returnToDsh, useTheme, t }: SeeflowPag
     if (!rawAgent || typeof rawAgent !== 'object') return
     const rec = rawAgent as Record<string, unknown>
     if (typeof rec.id !== 'string' || typeof rec.systemPrompt !== 'string') return
-    const signature = `${rec.id}::${rec.systemPrompt}`
+    const signature = `${rec.id}::${rec.systemPrompt}::${JSON.stringify(rec.skillBroker ?? null)}`
     if (lastSyncedSignatureRef.current === signature) return
     lastSyncedSignatureRef.current = signature
     try {
