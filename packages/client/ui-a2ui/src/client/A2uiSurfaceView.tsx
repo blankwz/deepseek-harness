@@ -6,8 +6,9 @@
 
 import { useCallback, useMemo, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
-import type { InjectFace, PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
+import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { ToolCallViewProps } from '@deepseek-ai/dsh-client-ui-tool/client'
+import type {} from './turn-a2ui.ts'
 import {
   extractBindingPath,
   formatA2uiActionMessage,
@@ -541,6 +542,118 @@ export function A2uiSurfaceView(props: A2uiToolViewProps): ReactNode {
     <div
       style={{
         margin: '6px 0',
+        borderRadius: 10,
+        border: '1px solid var(--dsw-alias-border-l2, #d1d5db)',
+        background: 'var(--dsw-alias-bg-layer, transparent)',
+        overflow: 'hidden',
+      }}
+    >
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 8,
+          padding: '7px 12px',
+          borderBottom: '1px solid var(--dsw-alias-border-l2, #e5e7eb)',
+          fontSize: 12,
+        }}
+      >
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+          <span
+            style={{
+              padding: '1px 6px',
+              borderRadius: 4,
+              border: '1px solid var(--dsw-alias-border-l2, #d1d5db)',
+              fontSize: 10,
+              fontWeight: 600,
+              letterSpacing: '0.03em',
+            }}
+          >
+            {t('badge')}
+          </span>
+          <span style={{ fontWeight: 600 }}>{surface.title || surface.surfaceId}</span>
+        </div>
+        <button
+          type="button"
+          onClick={() => { setShowJson(v => !v) }}
+          style={{
+            border: 'none',
+            background: 'transparent',
+            color: 'var(--dsw-alias-label-secondary, #6b7280)',
+            fontSize: 11,
+            cursor: 'pointer',
+            padding: 0,
+          }}
+        >
+          {showJson ? t('hideJson') : t('showJson')}
+        </button>
+      </div>
+
+      <div style={{ padding: 12 }}>
+        <SurfaceBody surface={surface} sendAction={sendAction} t={t} />
+      </div>
+
+      {showJson && (
+        <pre
+          style={{
+            margin: 0,
+            padding: 10,
+            borderTop: '1px solid var(--dsw-alias-border-l2, #e5e7eb)',
+            fontSize: 11,
+            overflowX: 'auto',
+            maxHeight: 240,
+            color: 'var(--dsw-alias-label-secondary, #6b7280)',
+          }}
+        >
+          {argsRaw}
+        </pre>
+      )}
+    </div>
+  )
+}
+
+/**
+ * Persistent turn-tail renderer (`conversation.chat.turnTail`) so A2UI cards stay
+ * visible and interactive after DSH folds the completed Turn's tool process.
+ */
+export function A2uiTurnTail(
+  props: PropsRuntime<'conversation.chat.turnTail'> & PropsLocale<typeof NS> & InjectFace<A2uiToolInjected>,
+): ReactNode {
+  const surfaces = props.turn.data.get('a2ui')?.surfaces
+  if (!surfaces || surfaces.length === 0) return null
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 8 }}>
+      {surfaces.map(item => (
+        <A2uiPersistentCard
+          key={item.callId}
+          argsRaw={item.argsRaw}
+          sendAction={props.sendAction}
+          t={props.t}
+        />
+      ))}
+    </div>
+  )
+}
+
+function A2uiPersistentCard({
+  argsRaw,
+  sendAction,
+  t,
+}: {
+  readonly argsRaw: string
+  readonly sendAction: (text: string) => Promise<void>
+  readonly t: A2uiToolViewProps['t']
+}): ReactNode {
+  const [showJson, setShowJson] = useState(false)
+  const surface = useMemo(() => parseA2uiPayload(argsRaw), [argsRaw])
+  if (!surface) return null
+
+  return (
+    <div
+      style={{
+        margin: '4px 0',
         borderRadius: 10,
         border: '1px solid var(--dsw-alias-border-l2, #d1d5db)',
         background: 'var(--dsw-alias-bg-layer, transparent)',
