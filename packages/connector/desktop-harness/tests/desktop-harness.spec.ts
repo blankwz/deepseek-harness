@@ -291,4 +291,70 @@ describe('@deepseek-ai/dsh-desktop-harness', () => {
     expect(resolved.exposeUnavailable).toBe(false)
     expect(resolved.renderTimeoutMs).toBe(120000)
   })
+
+  it('serializes concurrent COM renders in FIFO order and skips aborted queued tasks', async () => {
+    const queue = DesktopHarness.createSerialQueue()
+    const events: string[] = []
+    let releaseFirst: () => void = () => {}
+    const firstGate = new Promise<void>((resolveGate) => { releaseFirst = resolveGate })
+
+    const p1 = queue.enqueue(async () => {
+      events.push('t1:start')
+      await firstGate
+      events.push('t1:end')
+      return 'r1'
+    })
+
+    const ac2 = new AbortController()
+    const p2 = queue.enqueue(async () => {
+      events.push('t2:should-not-run')
+      return 'r2'
+    }, ac2.signal)
+
+    const p3 = queue.enqueue(async () => {
+      events.push('t3:start')
+      events.push('t3:end')
+      return 'r3'
+    })
+
+    ac2.abort()
+    await expect(p2).rejects.toThrow('cancelled')
+    expect(events).toEqual(['t1:start'])
+
+    releaseFirst()
+    expect(await p1).toBe('r1')
+    expect(await p3).toBe('r3')
+    expect(events).toEqual(['t1:start', 't1:end', 't3:start', 't3:end'])
+    queue.dispose()
+  })
+
+  it('exposes presentCall metadata with previewable file locations on tools', async () => {
+    const ctx = new Context()
+    await ctx.plugin(MemorySessionDataService)
+    await ctx.plugin(SessionProjectionRegistry)
+    await ctx.plugin(SystemPrompt, { personaPrefix: '', personaSuffix: '' })
+    await ctx.plugin(ToolRuntime)
+    await ctx.plugin(NativeToolRegistry)
+    await ctx.plugin(SkillRegistry)
+    await ctx.plugin(DesktopHarness, { exposeUnavailable: false })
+
+    try {
+      const renderTool = ctx.tools.get('desktop_harness_render_ppt')
+      expect(typeof renderTool?.presentCall).toBe('function')
+      const editPres = renderTool!.presentCall!({ specPath: 'slides.json', outputPath: 'out/deck.pptx' })
+      expect(editPres?.kind).toBe('edit')
+      expect(editPres?.locations).toEqual([{ path: 'out/deck.pptx' }, { path: 'slides.json' }])
+
+      const dryPres = renderTool!.presentCall!({ specPath: 'slides.json', outputPath: 'out/deck.pptx', dryRun: true })
+      expect(dryPres?.kind).toBe('read')
+
+      const execTool = ctx.tools.get('desktop_harness_exec')
+      expect(execTool?.presentCall?.({ target: 'wps', args: ['--help'] })?.kind).toBe('execute')
+
+      const statusTool = ctx.tools.get('desktop_harness_status')
+      expect(statusTool?.presentCall?.({ refresh: true })?.kind).toBe('read')
+    } finally {
+      await ctx.fiber.dispose()
+    }
+  })
 })

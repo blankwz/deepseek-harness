@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import signal
 import sys
 import tempfile
 from pathlib import Path
@@ -430,6 +431,23 @@ def render_with_com(
     app = None
     pres = None
     pdf_path: Path | None = None
+    cancel_requested = False
+
+    def _handle_term_signal(signum: int, _frame: Any) -> None:
+        nonlocal cancel_requested
+        cancel_requested = True
+        raise KeyboardInterrupt(f"Terminated by signal {signum}")
+
+    prev_handlers: dict[int, Any] = {}
+    for sig_name in ("SIGINT", "SIGTERM", "SIGBREAK"):
+        sig_val = getattr(signal, sig_name, None)
+        if sig_val is not None:
+            try:
+                prev_handlers[sig_val] = signal.getsignal(sig_val)
+                signal.signal(sig_val, _handle_term_signal)
+            except Exception:
+                pass
+
     try:
         app = win32com.client.DispatchEx(progid)
         try:
@@ -442,6 +460,8 @@ def render_with_com(
 
         slides_data = spec.get("slides", [])
         for idx, sdata in enumerate(slides_data, start=1):
+            if cancel_requested:
+                raise KeyboardInterrupt("Render cancelled")
             slide = pres.Slides.Add(idx, 12)  # ppLayoutBlank
             if "slide_bg" in assets:
                 bg_shape = slide.Shapes.AddPicture(
@@ -687,6 +707,11 @@ def render_with_com(
         if app is not None:
             try:
                 app.Quit()
+            except Exception:
+                pass
+        for sig_val, prev_handler in prev_handlers.items():
+            try:
+                signal.signal(sig_val, prev_handler)
             except Exception:
                 pass
         pythoncom.CoUninitialize()
@@ -1015,6 +1040,9 @@ def main() -> int:
                     spec_dir=spec_path.parent,
                     work_dir=tmp_path,
                 )
+    except KeyboardInterrupt as exc:
+        print(json.dumps({"ok": False, "backend": backend, "cancelled": True, "error": str(exc) or "Cancelled"}, ensure_ascii=False))
+        return 130
     except Exception as exc:
         print(json.dumps({"ok": False, "backend": backend, "error": str(exc)}, ensure_ascii=False))
         return 1

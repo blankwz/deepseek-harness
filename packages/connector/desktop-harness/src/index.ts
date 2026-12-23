@@ -44,6 +44,68 @@ const DESKTOP_HARNESS_ROUTING_PROMPT = [
 
 const MAX_CLI_OUTPUT_BYTES = 262_144
 
+/** Minimal FIFO serial queue with AbortSignal support for exclusive COM rendering. */
+export interface SerialQueue {
+  enqueue<T>(task: () => Promise<T>, signal?: AbortSignal): Promise<T>
+  dispose(): void
+}
+
+/** Create a scoped FIFO serial queue so concurrent COM renders never collide. */
+export function createSerialQueue(): SerialQueue {
+  let tail: Promise<void> = Promise.resolve()
+  const state = { disposed: false }
+
+  return {
+    enqueue<T>(task: () => Promise<T>, signal?: AbortSignal): Promise<T> {
+      if (state.disposed) return Promise.reject(new Error('desktop-harness: render queue disposed'))
+      if (signal?.aborted) return Promise.reject(new Error('desktop-harness: render cancelled before start'))
+
+      const previous = tail
+      let release: () => void = () => {}
+      tail = new Promise<void>((resolveRelease) => {
+        release = resolveRelease
+      })
+
+      return (async () => {
+        let acquired = false
+        try {
+          if (signal) {
+            await new Promise<void>((resolveWait, rejectWait) => {
+              if (signal.aborted) {
+                rejectWait(new Error('desktop-harness: render cancelled while queued'))
+                return
+              }
+              const onAbort = (): void => {
+                rejectWait(new Error('desktop-harness: render cancelled while queued'))
+              }
+              signal.addEventListener('abort', onAbort, { once: true })
+              void previous.finally(() => {
+                signal.removeEventListener('abort', onAbort)
+                resolveWait()
+              })
+            })
+          } else {
+            await previous
+          }
+          acquired = true
+          if (state.disposed) throw new Error('desktop-harness: render queue disposed')
+          if (signal?.aborted) throw new Error('desktop-harness: render cancelled before start')
+          return await task()
+        } finally {
+          if (acquired) {
+            release()
+          } else {
+            void previous.finally(() => { release() })
+          }
+        }
+      })()
+    },
+    dispose(): void {
+      state.disposed = true
+    },
+  }
+}
+
 async function execHarnessBinary(
   cliPath: string,
   args: readonly string[],
@@ -149,11 +211,13 @@ export function apply(ctx: Context, config: ResolvedConfig): void {
 
   let cachedProbe: Promise<DesktopHarnessProbeReport> | null = null
   let invalidateSkillCatalog: (() => void) | null = null
+  const renderQueue = createSerialQueue()
 
   ctx.effect(() => () => {
     cachedProbe = null
     invalidateSkillCatalog = null
-  }, 'desktop-harness: probe cache cleanup')
+    renderQueue.dispose()
+  }, 'desktop-harness: probe cache and render queue cleanup')
 
   const getProbe = (refresh = false): Promise<DesktopHarnessProbeReport> => {
     if (refresh || cachedProbe === null) {
@@ -353,6 +417,11 @@ export function apply(ctx: Context, config: ResolvedConfig): void {
         render: (_args, value) => [{ type: 'text', text: value }],
       },
       isConcurrencySafe: () => true,
+      presentCall: args => ({
+        card: 'generic',
+        title: args.refresh === true ? 'Refresh desktop harness status' : 'Check desktop harness status',
+        kind: 'read',
+      }),
       async execute(args) {
         const refresh = args.refresh === true
         const report = await getProbe(refresh)
@@ -389,6 +458,11 @@ export function apply(ctx: Context, config: ResolvedConfig): void {
         schema: { type: 'string' },
         render: (_args, value) => [{ type: 'text', text: value }],
       },
+      presentCall: args => ({
+        card: 'generic',
+        title: `Run ${args.target} harness`,
+        kind: 'execute',
+      }),
       async execute(args, exec) {
         const report = await getProbe(false)
         const targetId = args.target.trim().toLowerCase().replace(/^cli-anything-/u, '')
@@ -479,6 +553,12 @@ export function apply(ctx: Context, config: ResolvedConfig): void {
         schema: { type: 'string' },
         render: (_args, value) => [{ type: 'text', text: value }],
       },
+      presentCall: args => ({
+        card: 'generic',
+        title: args.dryRun === true ? `Validate ${args.specPath}` : `Render ${args.outputPath}`,
+        kind: args.dryRun === true ? 'read' : 'edit',
+        locations: [{ path: args.outputPath }, { path: args.specPath }],
+      }),
       async execute(args, exec) {
         const report = await getProbe(false)
         const pythonExe = config.pythonExecutable ?? report.python.executable
@@ -529,8 +609,7 @@ export function apply(ctx: Context, config: ResolvedConfig): void {
         if (args.dryRun === true) cliArgs.push('--dry-run')
 
         const signal = exec.signal
-
-        try {
+        const runPython = async (): Promise<string> => {
           const { stdout, stderr } = await execFileAsync(pythonExe, cliArgs, {
             timeout: config.renderTimeoutMs,
             windowsHide: true,
@@ -543,6 +622,11 @@ export function apply(ctx: Context, config: ResolvedConfig): void {
             stdout: trimmed,
             stderr: stderr.trim() || undefined,
           })
+        }
+
+        try {
+          if (args.dryRun === true) return await runPython()
+          return await renderQueue.enqueue(runPython, signal)
         } catch (error) {
           const err = error as { stdout?: string; stderr?: string; message?: string }
           const out = typeof err.stdout === 'string' ? err.stdout.trim() : ''
