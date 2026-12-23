@@ -360,7 +360,10 @@ export function apply(ctx: Context): void {
     skillBrokerStatus: { active: false, entryCount: 0, error: null },
   }
 
+  let brokerGen = 0
+
   const stopSkillBroker = async (): Promise<void> => {
+    brokerGen += 1
     const prev = runtime.activeSkillBroker
     runtime.activeSkillBroker = null
     runtime.skillBrokerStatus = { active: false, entryCount: 0, error: null }
@@ -376,6 +379,7 @@ export function apply(ctx: Context): void {
 
   const syncSkillBroker = async (): Promise<void> => {
     await stopSkillBroker()
+    const myGen = brokerGen
     const brokerCfg = runtime.activeAgent?.skillBroker
     if (!brokerCfg || typeof brokerCfg !== 'object') return
     const cfg = readConfig()
@@ -388,6 +392,7 @@ export function apply(ctx: Context): void {
       const mod = await import(pathToFileURL(pluginPath).href) as {
         default?: new (c: unknown, conf: Record<string, unknown>) => ActiveSkillBrokerHandle & { catalog?: unknown[] }
       }
+      if (myGen !== brokerGen) return
       const BrokerCtor = mod.default
       if (typeof BrokerCtor !== 'function') {
         runtime.skillBrokerStatus = { active: false, entryCount: 0, error: 'skill-broker.js missing default export' }
@@ -397,6 +402,10 @@ export function apply(ctx: Context): void {
         ...brokerCfg,
         'x-seeflow': { node: typeof brokerCfg.node === 'string' ? brokerCfg.node : 'skill-broker', config: brokerCfg },
       })
+      if (myGen !== brokerGen) {
+        await instance.stop()
+        return
+      }
       runtime.activeSkillBroker = instance
       runtime.skillBrokerStatus = {
         active: true,
@@ -405,6 +414,7 @@ export function apply(ctx: Context): void {
       }
     }
     catch (err) {
+      if (myGen !== brokerGen) return
       runtime.skillBrokerStatus = {
         active: false,
         entryCount: 0,
