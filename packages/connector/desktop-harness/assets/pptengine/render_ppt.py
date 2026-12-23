@@ -124,6 +124,23 @@ def validate_spec(spec: Any) -> list[str]:
             errors.append(
                 f"Slide {idx} has unsupported type '{layout}'. Supported: {sorted(SUPPORTED_LAYOUTS)}"
             )
+            continue
+        if layout == "table":
+            cols = slide.get("columns")
+            if not isinstance(cols, list) or len(cols) == 0:
+                errors.append(f"Slide {idx} (table) requires a non-empty 'columns' array.")
+        elif layout in ("cards_2x3", "cards_1x4_info"):
+            cards = slide.get("cards")
+            if not isinstance(cards, list) or len(cards) == 0:
+                errors.append(f"Slide {idx} ({layout}) requires a non-empty 'cards' array.")
+        elif layout == "timeline_horiz":
+            steps = slide.get("steps")
+            if not isinstance(steps, list) or len(steps) == 0:
+                errors.append(f"Slide {idx} (timeline_horiz) requires a non-empty 'steps' array.")
+        elif layout == "image":
+            img_path = slide.get("imagePath")
+            if not isinstance(img_path, str) or not img_path.strip():
+                errors.append(f"Slide {idx} (image) requires a non-empty 'imagePath' string.")
     return errors
 
 
@@ -256,6 +273,7 @@ def _com_add_card(
         theme["primary"],
         bold=True,
     )
+    body_font_size = 11 if len(body) > 80 else 13
     _com_add_textbox(
         slide,
         left + 12,
@@ -264,10 +282,33 @@ def _com_add_card(
         max(30, height - 56),
         body,
         theme["font"],
-        13,
+        body_font_size,
         theme["text"],
         bold=False,
     )
+
+
+def _fit_image_box(
+    img_path: str,
+    box_left: float,
+    box_top: float,
+    box_w: float,
+    box_h: float,
+) -> tuple[float, float, float, float]:
+    """Compute aspect-ratio-preserving centered bounding box for an image."""
+    try:
+        from PIL import Image
+
+        with Image.open(img_path) as im:
+            iw, ih = im.size
+        if iw > 0 and ih > 0:
+            scale = min(box_w / iw, box_h / ih)
+            w = iw * scale
+            h = ih * scale
+            return (box_left + (box_w - w) / 2.0, box_top + (box_h - h) / 2.0, w, h)
+    except Exception:
+        pass
+    return (box_left, box_top, box_w, box_h)
 
 
 def render_with_com(
@@ -278,13 +319,16 @@ def render_with_com(
     backend: str,
     export_pdf: bool,
 ) -> dict[str, Any]:
+    import pythoncom
     import win32com.client
 
+    pythoncom.CoInitialize()
     progid = "KWPP.Application" if backend == "wps" else "PowerPoint.Application"
-    app = win32com.client.DispatchEx(progid)
+    app = None
     pres = None
     pdf_path: Path | None = None
     try:
+        app = win32com.client.DispatchEx(progid)
         try:
             app.Visible = 1
         except Exception:
@@ -404,9 +448,12 @@ def render_with_com(
                         cell.Shape.TextFrame.TextRange.Text = str(col_name)
                         _com_set_font(cell.Shape.TextFrame.TextRange.Font, font, 14, "#FFFFFF", bold=True)
                     for r_idx, row in enumerate(rows_data, start=2):
+                        zebra = theme["bg"] if r_idx % 2 == 0 else theme["surface"]
                         for c_idx in range(1, n_cols + 1):
                             val = str(row[c_idx - 1]) if c_idx - 1 < len(row) else ""
                             cell = tbl.Cell(r_idx, c_idx)
+                            cell.Shape.Fill.Solid()
+                            cell.Shape.Fill.ForeColor.RGB = rgb_to_ole(hex_to_rgb(zebra))
                             cell.Shape.TextFrame.TextRange.Text = val
                             _com_set_font(cell.Shape.TextFrame.TextRange.Font, font, 13, theme["text"], bold=False)
 
@@ -447,7 +494,8 @@ def render_with_com(
                 img_path = str(sdata.get("imagePath", ""))
                 caption = str(sdata.get("caption", ""))
                 if img_path and os.path.exists(img_path):
-                    slide.Shapes.AddPicture(str(Path(img_path).resolve()), 0, -1, 80, content_top, 800, 340)
+                    il, it, iw, ih = _fit_image_box(img_path, 80.0, content_top, 800.0, 340.0)
+                    slide.Shapes.AddPicture(str(Path(img_path).resolve()), 0, -1, il, it, iw, ih)
                 if caption:
                     _com_add_textbox(slide, 80, 456, 800, 36, caption, font, 14, theme["muted"], align=2)
 
@@ -474,10 +522,12 @@ def render_with_com(
                 pres.Close()
             except Exception:
                 pass
-        try:
-            app.Quit()
-        except Exception:
-            pass
+        if app is not None:
+            try:
+                app.Quit()
+            except Exception:
+                pass
+        pythoncom.CoUninitialize()
 
     return {
         "pptxPath": str(output_path.resolve()),
@@ -707,19 +757,23 @@ def main() -> int:
         return 1
 
     output_path = Path(args.output)
-    with tempfile.TemporaryDirectory(prefix="dsh-pptengine-") as tmp_dir:
-        assets = generate_pil_assets(theme, Path(tmp_dir))
-        if backend in ("wps", "office"):
-            result = render_with_com(
-                spec=spec,
-                output_path=output_path,
-                theme=theme,
-                assets=assets,
-                backend=backend,
-                export_pdf=not args.no_pdf,
-            )
-        else:
-            result = render_with_pptx(spec=spec, output_path=output_path, theme=theme, assets=assets)
+    try:
+        with tempfile.TemporaryDirectory(prefix="dsh-pptengine-") as tmp_dir:
+            assets = generate_pil_assets(theme, Path(tmp_dir))
+            if backend in ("wps", "office"):
+                result = render_with_com(
+                    spec=spec,
+                    output_path=output_path,
+                    theme=theme,
+                    assets=assets,
+                    backend=backend,
+                    export_pdf=not args.no_pdf,
+                )
+            else:
+                result = render_with_pptx(spec=spec, output_path=output_path, theme=theme, assets=assets)
+    except Exception as exc:
+        print(json.dumps({"ok": False, "backend": backend, "error": str(exc)}, ensure_ascii=False))
+        return 1
 
     overflow_warnings = check_pdf_overflow(result.get("pdfPath"))
     result["ok"] = True

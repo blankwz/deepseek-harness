@@ -147,4 +147,99 @@ describe('@deepseek-ai/dsh-desktop-harness', () => {
       await ctx.fiber.dispose()
     }
   })
+
+  it('auto-discovers third-party cli-anything-* binaries as dynamic skills and refreshes on demand', async () => {
+    const binDir = await mkdtemp(join(tmpdir(), 'dsh-harness-bin-'))
+    const ext = process.platform === 'win32' ? '.cmd' : ''
+    const cliFile = join(binDir, `cli-anything-demo${ext}`)
+    await writeFile(
+      cliFile,
+      process.platform === 'win32'
+        ? '@echo off\r\necho demo-cli help output\r\n'
+        : '#!/bin/sh\necho "demo-cli help output"\n',
+      'utf8',
+    )
+
+    const ctx = new Context()
+    await ctx.plugin(MemorySessionDataService)
+    await ctx.plugin(SessionProjectionRegistry)
+    await ctx.plugin(SystemPrompt, { personaPrefix: '', personaSuffix: '' })
+    await ctx.plugin(ToolRuntime)
+    await ctx.plugin(NativeToolRegistry)
+    await ctx.plugin(SkillRegistry)
+    await ctx.plugin(DesktopHarness, {
+      exposeUnavailable: false,
+      extraSearchDirs: [binDir],
+    })
+
+    try {
+      const initialCatalog = await ctx.skills.list()
+      expect(initialCatalog.map(s => s.name)).toContain('harness-demo')
+
+      const loaded = await ctx.skills.get('harness-demo')
+      expect(loaded?.content).toContain('cli-anything-demo')
+      expect(loaded?.content).toContain(cliFile)
+
+      // Add a second CLI after startup and refresh via desktop_harness_status(refresh: true).
+      const hotFile = join(binDir, `cli-anything-hotload${ext}`)
+      await writeFile(
+        hotFile,
+        process.platform === 'win32' ? '@echo off\r\necho hotload\r\n' : '#!/bin/sh\necho hotload\n',
+        'utf8',
+      )
+      const statusTool = ctx.tools.get('desktop_harness_status')
+      expect(statusTool).toBeDefined()
+      await statusTool!.execute({ refresh: true }, {} as never)
+
+      const refreshedCatalog = await ctx.skills.list()
+      expect(refreshedCatalog.map(s => s.name)).toContain('harness-hotload')
+    } finally {
+      await ctx.fiber.dispose()
+      await rm(binDir, { recursive: true, force: true })
+    }
+  })
+
+  it('validates outputPath extension and per-layout slides.json schema errors', async () => {
+    const ctx = new Context()
+    await ctx.plugin(MemorySessionDataService)
+    await ctx.plugin(SessionProjectionRegistry)
+    await ctx.plugin(SystemPrompt, { personaPrefix: '', personaSuffix: '' })
+    await ctx.plugin(ToolRuntime)
+    await ctx.plugin(NativeToolRegistry)
+    await ctx.plugin(SkillRegistry)
+    await ctx.plugin(DesktopHarness, { exposeUnavailable: false })
+    const dir = await mkdtemp(join(tmpdir(), 'dsh-harness-val-'))
+
+    try {
+      const renderTool = ctx.tools.get('desktop_harness_render_ppt')
+      expect(renderTool).toBeDefined()
+
+      const badExtSpec = join(dir, 'ok.json')
+      await writeFile(badExtSpec, JSON.stringify({ slides: [{ type: 'cover', title: 'Hi' }] }), 'utf8')
+      const badExtOut = await renderTool!.execute({
+        specPath: badExtSpec,
+        outputPath: join(dir, 'wrong.pdf'),
+        dryRun: true,
+      }, {} as never)
+      const parsedBadExt = JSON.parse(String(badExtOut)) as { ok?: boolean; error?: string }
+      expect(parsedBadExt.ok).toBe(false)
+      expect(parsedBadExt.error).toContain('.pptx')
+
+      const badSchemaSpec = join(dir, 'bad-table.json')
+      await writeFile(badSchemaSpec, JSON.stringify({
+        slides: [{ type: 'table', title: 'Missing cols' }],
+      }), 'utf8')
+      const badSchemaOut = await renderTool!.execute({
+        specPath: badSchemaSpec,
+        outputPath: join(dir, 'out.pptx'),
+        dryRun: true,
+      }, {} as never)
+      const parsedSchema = JSON.parse(String(badSchemaOut)) as { ok?: boolean; validationErrors?: string[] }
+      expect(parsedSchema.ok).toBe(false)
+      expect(parsedSchema.validationErrors?.[0]).toContain('columns')
+    } finally {
+      await ctx.fiber.dispose()
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
 })

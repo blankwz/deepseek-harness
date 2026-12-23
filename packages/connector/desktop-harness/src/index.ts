@@ -9,13 +9,13 @@
  */
 
 import { execFile } from 'node:child_process'
-import { readFile } from 'node:fs/promises'
-import { isAbsolute, join, resolve, sep } from 'node:path'
+import { access, readFile } from 'node:fs/promises'
+import { extname, isAbsolute, join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import type { Context } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
-import { BUNDLED_SKILL_RANK, type SkillCandidate } from '@deepseek-ai/dsh-skill'
+import { BUNDLED_SKILL_RANK, isSkillName, type SkillCandidate } from '@deepseek-ai/dsh-skill'
 import type {} from '@deepseek-ai/dsh-system-prompt'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import {
@@ -48,6 +48,8 @@ export interface Config {
   assetRoot?: string
   /** Optional Python executable override for probing and pptengine execution. */
   pythonExecutable?: string
+  /** Optional extra directories to scan for `cli-anything-*` binaries. */
+  extraSearchDirs?: string[]
   /** When true, expose all built-in harness skills even if the target software is not detected locally. @default false */
   exposeUnavailable?: boolean
   /** Timeout in milliseconds for `desktop_harness_render_ppt`. @default 120000 */
@@ -64,6 +66,7 @@ export interface ResolvedConfig extends Config {
 export const Config: z<Config, ResolvedConfig> = z.object({
   assetRoot: z.string().min(1),
   pythonExecutable: z.string().min(1),
+  extraSearchDirs: z.array(z.string().min(1)),
   exposeUnavailable: z.boolean().default(false),
   renderTimeoutMs: z.number().min(5000).max(600000).default(120000),
 })
@@ -127,13 +130,54 @@ export function apply(ctx: Context, config: ResolvedConfig): void {
 
   const getProbe = (refresh = false): Promise<DesktopHarnessProbeReport> => {
     if (refresh || cachedProbe === null) {
-      const pending = probeDesktopHarnesses({ pythonExecutable: config.pythonExecutable })
+      const pending = probeDesktopHarnesses({
+        pythonExecutable: config.pythonExecutable,
+        extraSearchDirs: config.extraSearchDirs,
+      })
       cachedProbe = pending.catch((err: unknown) => {
         if (cachedProbe === pending) cachedProbe = null
         throw err
       })
     }
     return cachedProbe
+  }
+
+  async function readCliHelpSnippet(cliPath: string, signal?: AbortSignal): Promise<string | null> {
+    try {
+      const { stdout } = await execFileAsync(cliPath, ['--help'], {
+        timeout: 3000,
+        windowsHide: true,
+        signal,
+      })
+      const trimmed = stdout.trim()
+      return trimmed ? trimmed.slice(0, 3000) : null
+    } catch {
+      return null
+    }
+  }
+
+  interface WorkingDirectoryLike {
+    ensure?: (agent: unknown, signal?: AbortSignal) => Promise<string>
+  }
+
+  let workingDirectoryService: WorkingDirectoryLike | null = null
+  ctx.inject(['workingDirectory' as never], (wdCtx) => {
+    workingDirectoryService = Reflect.get(wdCtx, 'workingDirectory') as WorkingDirectoryLike | null
+    wdCtx.effect(() => () => {
+      workingDirectoryService = null
+    }, 'desktop-harness: workingDirectory cleanup')
+  })
+
+  async function resolveSessionBaseDir(exec: { agent?: unknown; signal?: AbortSignal }): Promise<string> {
+    if (workingDirectoryService?.ensure && exec.agent !== undefined) {
+      try {
+        const dir = await workingDirectoryService.ensure(exec.agent, exec.signal)
+        if (typeof dir === 'string' && dir.length > 0) return dir
+      } catch {
+        // Fall back to process.cwd() if session working directory is unavailable.
+      }
+    }
+    return process.cwd()
   }
 
   async function readBundledSkill(skillFolder: string, signal?: AbortSignal): Promise<{ description: string; content: string } | null> {
@@ -191,27 +235,69 @@ export function apply(ctx: Context, config: ResolvedConfig): void {
           })
         }
 
+        for (const target of Object.values(report.targets)) {
+          if (target.id in BUILTIN_SKILL_MAP) continue
+          if (!target.ready || !target.cliPath) continue
+          const slug = target.id.toLowerCase().replace(/[^a-z0-9-]+/gu, '-').replace(/^-+|-+$/gu, '')
+          const dynamicSkillName = `harness-${slug}`
+          if (!slug || !isSkillName(dynamicSkillName)) continue
+          candidates.push({
+            name: dynamicSkillName,
+            description: `Operate ${target.id} deterministically via auto-discovered CLI harness ${target.cliName} (--json output supported).`,
+            invocation: { modelInvocable: true, userInvocable: true },
+            provider: providerName,
+            source: 'bundled',
+            rank: BUNDLED_SKILL_RANK,
+            resourceBase: { kind: 'directory', path: skillsRoot.split(sep).join('/') },
+            locator: target.cliPath,
+          })
+        }
+
         return { candidates, complete: true }
       },
       async get(candidate, options) {
         const { rank: _rank, locator: _locator, ...summary } = candidate
-        const fresh = await readBundledSkill(candidate.name, options.signal)
-        if (!fresh) return undefined
         const latest = await getProbe(false)
         if (candidate.name === 'desktop-harness') {
+          const fresh = await readBundledSkill('desktop-harness', options.signal)
+          if (!fresh) return undefined
           return {
             ...summary,
             content: `${fresh.content}\n\n${formatProbeSummaryMarkdown(latest)}`,
           }
         }
         const targetId = candidate.name.replace(/^harness-/u, '')
-        const latestTarget = latest.targets[targetId]
-        const runtimeNote = latestTarget
-          ? `\n\n## Runtime Status\n\n- Ready: \`${latestTarget.ready}\`\n- CLI: \`${latestTarget.cliPath ?? 'not installed'}\`\n- COM ProgIDs: \`${latestTarget.comProgIds.join(', ') || 'none'}\`\n- Notes: ${latestTarget.notes}`
-          : ''
+        if (targetId in BUILTIN_SKILL_MAP) {
+          const fresh = await readBundledSkill(candidate.name, options.signal)
+          if (!fresh) return undefined
+          const latestTarget = latest.targets[targetId]
+          const runtimeNote = latestTarget
+            ? `\n\n## Runtime Status\n\n- Ready: \`${latestTarget.ready}\`\n- CLI: \`${latestTarget.cliPath ?? 'not installed'}\`\n- COM ProgIDs: \`${latestTarget.comProgIds.join(', ') || 'none'}\`\n- Notes: ${latestTarget.notes}`
+            : ''
+          return {
+            ...summary,
+            content: `${fresh.content}${runtimeNote}`,
+          }
+        }
+
+        const discoveredTarget = Object.values(latest.targets).find(t =>
+          t.id.toLowerCase().replace(/[^a-z0-9-]+/gu, '-').replace(/^-+|-+$/gu, '') === targetId,
+        )
+        if (!discoveredTarget?.cliPath) return undefined
+        const helpText = await readCliHelpSnippet(discoveredTarget.cliPath, options.signal)
+        const lines = [
+          `# ${discoveredTarget.cliName} (Auto-Discovered Desktop Harness)`,
+          '',
+          `- Executable: \`${discoveredTarget.cliPath}\``,
+          '- Prefer invoking subcommands with `--json` for machine-readable output.',
+          '- Run `--help` on any command group to inspect subcommand parameters.',
+        ]
+        if (helpText) {
+          lines.push('', '## CLI Help Output', '', '```text', helpText, '```')
+        }
         return {
           ...summary,
-          content: `${fresh.content}${runtimeNote}`,
+          content: lines.join('\n'),
         }
       },
     }
@@ -240,6 +326,7 @@ export function apply(ctx: Context, config: ResolvedConfig): void {
         schema: { type: 'string' },
         render: (_args, value) => [{ type: 'text', text: value }],
       },
+      isConcurrencySafe: () => true,
       async execute(args) {
         const refresh = args.refresh === true
         const report = await getProbe(refresh)
@@ -279,7 +366,7 @@ export function apply(ctx: Context, config: ResolvedConfig): void {
         schema: { type: 'string' },
         render: (_args, value) => [{ type: 'text', text: value }],
       },
-      async execute(args) {
+      async execute(args, exec) {
         const report = await getProbe(false)
         const pythonExe = config.pythonExecutable ?? report.python.executable
         if (!pythonExe) {
@@ -298,8 +385,24 @@ export function apply(ctx: Context, config: ResolvedConfig): void {
           })
         }
 
-        const resolvedSpec = resolve(args.specPath)
-        const resolvedOutput = resolve(args.outputPath)
+        const baseDir = await resolveSessionBaseDir(exec)
+        const resolvedSpec = resolve(baseDir, args.specPath)
+        const resolvedOutput = resolve(baseDir, args.outputPath)
+        if (extname(resolvedOutput).toLowerCase() !== '.pptx') {
+          return JSON.stringify({
+            ok: false,
+            error: `outputPath must end with ".pptx" (got "${args.outputPath}").`,
+          })
+        }
+        try {
+          await access(resolvedSpec)
+        } catch {
+          return JSON.stringify({
+            ok: false,
+            error: `Spec file not found: ${resolvedSpec}`,
+          })
+        }
+
         const cliArgs = [
           pptEngineScript,
           '--spec',
@@ -312,10 +415,13 @@ export function apply(ctx: Context, config: ResolvedConfig): void {
         if (args.exportPdf === false) cliArgs.push('--no-pdf')
         if (args.dryRun === true) cliArgs.push('--dry-run')
 
+        const signal = exec.signal
+
         try {
           const { stdout, stderr } = await execFileAsync(pythonExe, cliArgs, {
             timeout: config.renderTimeoutMs,
             windowsHide: true,
+            signal,
           })
           const trimmed = stdout.trim()
           if (trimmed.startsWith('{')) return trimmed

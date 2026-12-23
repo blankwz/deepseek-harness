@@ -5,7 +5,7 @@
 
 import { execFile } from 'node:child_process'
 import { access, readdir } from 'node:fs/promises'
-import { delimiter, join } from 'node:path'
+import { delimiter, dirname, join } from 'node:path'
 import { promisify } from 'node:util'
 
 const execFileAsync = promisify(execFile)
@@ -69,10 +69,25 @@ async function fileExists(targetPath: string): Promise<boolean> {
   }
 }
 
-async function resolveExecutableOnPath(command: string, platform: NodeJS.Platform): Promise<string | null> {
+function collectSearchDirs(extraSearchDirs?: readonly string[]): string[] {
   const pathEnv = process.env.PATH ?? ''
-  if (!pathEnv) return null
-  const dirs = pathEnv.split(delimiter).filter(Boolean)
+  const dirs = new Set<string>()
+  for (const dir of extraSearchDirs ?? []) {
+    if (dir) dirs.add(dir)
+  }
+  for (const dir of pathEnv.split(delimiter)) {
+    if (dir) dirs.add(dir)
+  }
+  return Array.from(dirs)
+}
+
+async function resolveExecutableOnPath(
+  command: string,
+  platform: NodeJS.Platform,
+  extraSearchDirs?: readonly string[],
+): Promise<string | null> {
+  const dirs = collectSearchDirs(extraSearchDirs)
+  if (dirs.length === 0) return null
   const exts = platform === 'win32' ? ['.exe', '.cmd', '.bat', ''] : ['']
   for (const dir of dirs) {
     for (const ext of exts) {
@@ -83,11 +98,13 @@ async function resolveExecutableOnPath(command: string, platform: NodeJS.Platfor
   return null
 }
 
-/** Scan PATH directories for any installed `cli-anything-*` executable. */
-export async function discoverCliAnythingBinaries(platform: NodeJS.Platform = process.platform): Promise<string[]> {
-  const pathEnv = process.env.PATH ?? ''
-  if (!pathEnv) return []
-  const dirs = Array.from(new Set(pathEnv.split(delimiter).filter(Boolean)))
+/** Scan PATH and optional extra directories (e.g. Python Scripts/) for `cli-anything-*` executables. */
+export async function discoverCliAnythingBinaries(
+  platform: NodeJS.Platform = process.platform,
+  extraSearchDirs?: readonly string[],
+): Promise<string[]> {
+  const dirs = collectSearchDirs(extraSearchDirs)
+  if (dirs.length === 0) return []
   const found = new Set<string>()
   const prefix = 'cli-anything-'
   const winExtRe = /\.(exe|cmd|bat)$/iu
@@ -152,8 +169,11 @@ async function probePython(pythonExecutable?: string): Promise<PythonProbeStatus
   }
 }
 
-async function probeWindowsComProgIds(progIds: readonly string[]): Promise<string[]> {
-  if (process.platform !== 'win32' || progIds.length === 0) return []
+async function probeWindowsComProgIds(
+  progIds: readonly string[],
+  platform: NodeJS.Platform,
+): Promise<string[]> {
+  if (platform !== 'win32' || progIds.length === 0) return []
   const detected: string[] = []
   await Promise.all(progIds.map(async (progId) => {
     try {
@@ -169,9 +189,9 @@ async function probeWindowsComProgIds(progIds: readonly string[]): Promise<strin
   return detected.sort()
 }
 
-async function probeZoteroInstalled(): Promise<boolean> {
+async function probeZoteroInstalled(platform: NodeJS.Platform): Promise<boolean> {
   const userProfile = process.env.USERPROFILE ?? process.env.HOME ?? ''
-  const candidates = process.platform === 'win32'
+  const candidates = platform === 'win32'
     ? [
       join(userProfile, 'Zotero', 'zotero.sqlite'),
       'C:\\Program Files\\Zotero\\zotero.exe',
@@ -206,6 +226,7 @@ export function selectPptEngineBackend(
 export async function probeDesktopHarnesses(options?: {
   pythonExecutable?: string | undefined
   platform?: NodeJS.Platform | undefined
+  extraSearchDirs?: readonly string[] | undefined
 }): Promise<DesktopHarnessProbeReport> {
   const platform = options?.platform ?? process.platform
   const allProgIds = [
@@ -214,15 +235,24 @@ export async function probeDesktopHarnesses(options?: {
     ...BUILTIN_COM_PROGIDS.illustrator,
   ]
 
-  const [python, discoveredClis, detectedCom, zoteroDetected, wpsCli, zoteroCli, psCli, aiCli] = await Promise.all([
+  const [python, detectedCom, zoteroDetected] = await Promise.all([
     probePython(options?.pythonExecutable),
-    discoverCliAnythingBinaries(platform),
-    probeWindowsComProgIds(allProgIds),
-    probeZoteroInstalled(),
-    resolveExecutableOnPath('cli-anything-wps', platform),
-    resolveExecutableOnPath('cli-anything-zotero', platform),
-    resolveExecutableOnPath('cli-anything-photoshop', platform),
-    resolveExecutableOnPath('cli-anything-illustrator', platform),
+    probeWindowsComProgIds(allProgIds, platform),
+    probeZoteroInstalled(platform),
+  ])
+
+  const extraDirs: string[] = [...(options?.extraSearchDirs ?? [])]
+  if (python.executable) {
+    const pyDir = dirname(python.executable)
+    extraDirs.push(platform === 'win32' ? join(pyDir, 'Scripts') : join(pyDir, 'bin'))
+  }
+
+  const [discoveredClis, wpsCli, zoteroCli, psCli, aiCli] = await Promise.all([
+    discoverCliAnythingBinaries(platform, extraDirs),
+    resolveExecutableOnPath('cli-anything-wps', platform, extraDirs),
+    resolveExecutableOnPath('cli-anything-zotero', platform, extraDirs),
+    resolveExecutableOnPath('cli-anything-photoshop', platform, extraDirs),
+    resolveExecutableOnPath('cli-anything-illustrator', platform, extraDirs),
   ])
 
   const wpsCom = detectedCom.filter(id => BUILTIN_COM_PROGIDS.wps.includes(id))
@@ -288,7 +318,7 @@ export async function probeDesktopHarnesses(options?: {
   for (const cli of discoveredClis) {
     const suffix = cli.replace(/^cli-anything-/u, '')
     if (suffix in targets) continue
-    const resolved = await resolveExecutableOnPath(cli, platform)
+    const resolved = await resolveExecutableOnPath(cli, platform, extraDirs)
     targets[suffix] = {
       id: suffix,
       cliName: cli,
