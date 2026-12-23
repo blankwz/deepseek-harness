@@ -204,6 +204,7 @@
     { "path": "./packages/host/device-hub/tsconfig.host.json" },
     { "path": "./packages/client/remote-connection/tsconfig.host.json" },
     { "path": "./packages/client/ui-seeflow/tsconfig.host.json" },
+    { "path": "./packages/client/ui-a2ui/tsconfig.host.json" },
     { "path": "./packages/llm/llm" },
     { "path": "./packages/llm/deepseek-llm-api-extensions" },
     { "path": "./packages/llm/token-meter" },

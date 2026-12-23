@@ -124,6 +124,7 @@
     { "path": "./packages/client/shortcuts/tsconfig.client.json" },
     { "path": "./packages/client/ui-shortcuts" },
     { "path": "./packages/client/ui-seeflow/tsconfig.client.json" },
+    { "path": "./packages/client/ui-a2ui/tsconfig.client.json" },
     { "path": "./packages/client/ui-context-menu" },
     { "path": "./packages/client/ui-file-actions" },
     { "path": "./packages/client/ui-layout" },
