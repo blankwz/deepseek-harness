@@ -1,0 +1,150 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { Context } from '@deepseek-ai/cordis'
+import { MemorySessionDataService } from '@deepseek-ai/dsh-agent-loop-testkit'
+import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
+import SkillRegistry from '@deepseek-ai/dsh-skill'
+import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
+import ToolRuntime from '@deepseek-ai/dsh-tools'
+import * as NativeToolRegistry from '@deepseek-ai/dsh-tool-registry-native'
+import * as DesktopHarness from '../src/index.js'
+import { probeDesktopHarnesses, selectPptEngineBackend, type PythonProbeStatus } from '../src/probe.js'
+
+describe('@deepseek-ai/dsh-desktop-harness', () => {
+  it('selects PPT engine backend in priority order: wps-com -> office-com -> python-pptx -> unavailable', () => {
+    const pyWithCom: PythonProbeStatus = {
+      executable: 'python',
+      version: '3.13.0',
+      modules: { win32com: true, pptx: true },
+    }
+    expect(selectPptEngineBackend(pyWithCom, ['KWPP.Application', 'PowerPoint.Application'])).toBe('wps-com')
+    expect(selectPptEngineBackend(pyWithCom, ['PowerPoint.Application'])).toBe('office-com')
+    expect(selectPptEngineBackend(pyWithCom, [])).toBe('python-pptx')
+
+    const pyNoBackends: PythonProbeStatus = {
+      executable: 'python',
+      version: '3.13.0',
+      modules: { win32com: false, pptx: false },
+    }
+    expect(selectPptEngineBackend(pyNoBackends, ['KWPP.Application'])).toBe('unavailable')
+
+    const noPython: PythonProbeStatus = {
+      executable: null,
+      version: null,
+      modules: {},
+    }
+    expect(selectPptEngineBackend(noPython, ['KWPP.Application'])).toBe('unavailable')
+  })
+
+  it('probes host environment and returns a well-formed report', async () => {
+    const report = await probeDesktopHarnesses()
+    expect(report.platform).toBe(process.platform)
+    expect(typeof report.probedAt).toBe('string')
+    expect(report.targets).toHaveProperty('wps')
+    expect(report.targets).toHaveProperty('zotero')
+    expect(report.targets).toHaveProperty('photoshop')
+    expect(report.targets).toHaveProperty('illustrator')
+    expect(['wps-com', 'office-com', 'python-pptx', 'unavailable']).toContain(report.pptEngineBackend)
+  })
+
+  it('registers skills, 3-tier system prompt, and tools in Cordis context', async () => {
+    const ctx = new Context()
+    await ctx.plugin(MemorySessionDataService)
+    await ctx.plugin(SessionProjectionRegistry)
+    await ctx.plugin(SystemPrompt, { personaPrefix: '', personaSuffix: '' })
+    await ctx.plugin(ToolRuntime)
+    await ctx.plugin(NativeToolRegistry)
+    await ctx.plugin(SkillRegistry)
+    await ctx.plugin(DesktopHarness, { exposeUnavailable: true })
+
+    try {
+      const catalog = await ctx.skills.list()
+      const skillNames = catalog.map(s => s.name)
+      expect(skillNames).toContain('desktop-harness')
+      expect(skillNames).toContain('harness-wps')
+      expect(skillNames).toContain('harness-zotero')
+      expect(skillNames).toContain('harness-photoshop')
+      expect(skillNames).toContain('harness-illustrator')
+
+      const loadedMaster = await ctx.skills.get('desktop-harness')
+      expect(loadedMaster?.content).toContain('3-Tier Execution Priority')
+      expect(loadedMaster?.content).toContain('Host Probe Snapshot')
+
+      const assembled = await ctx.systemPrompt.assemble({})
+      const promptText = assembled.sections.map(s => s.text).join('\n')
+      expect(promptText).toContain('[Desktop Control Policy - CLI Harness First]')
+      expect(promptText).toContain('desktop_harness_status')
+
+      const toolNames = ctx.tools.getAll().map(t => t.name)
+      expect(toolNames).toContain('desktop_harness_status')
+      expect(toolNames).toContain('desktop_harness_render_ppt')
+
+      const statusTool = ctx.tools.get('desktop_harness_status')
+      expect(statusTool).toBeDefined()
+      const statusOut = await statusTool!.execute({}, {} as never)
+      const parsedStatus = JSON.parse(String(statusOut)) as { targets?: Record<string, unknown> }
+      expect(parsedStatus.targets).toHaveProperty('wps')
+
+      const renderTool = ctx.tools.get('desktop_harness_render_ppt')
+      expect(renderTool).toBeDefined()
+      const dir = await mkdtemp(join(tmpdir(), 'dsh-harness-test-'))
+      try {
+        const specPath = join(dir, 'slides.json')
+        const outputPath = join(dir, 'out.pptx')
+        await writeFile(specPath, JSON.stringify({
+          theme: 'academic_blue',
+          slides: [
+            { type: 'cover', title: 'DSH Desktop Harness', subtitle: 'Dry-run validation' },
+            { type: 'content', title: 'Overview', bullets: ['L1 CLI Harness', 'L2 Protocol', 'L3 CUA'] },
+          ],
+        }), 'utf8')
+
+        const renderOut = await renderTool!.execute({
+          specPath,
+          outputPath,
+          dryRun: true,
+        }, {} as never)
+        const parsedRender = JSON.parse(String(renderOut)) as { ok?: boolean; dryRun?: boolean; slideCount?: number }
+        expect(parsedRender.ok).toBe(true)
+        expect(parsedRender.dryRun).toBe(true)
+        expect(parsedRender.slideCount).toBe(2)
+
+        const badBackendOut = await renderTool!.execute({
+          specPath,
+          outputPath,
+          backend: 'invalid-engine',
+          dryRun: true,
+        }, {} as never)
+        const parsedBad = JSON.parse(String(badBackendOut)) as { ok?: boolean; error?: string }
+        expect(parsedBad.ok).toBe(false)
+        expect(parsedBad.error).toContain('Invalid backend')
+      } finally {
+        await rm(dir, { recursive: true, force: true })
+      }
+    } finally {
+      await ctx.fiber.dispose()
+    }
+  })
+
+  it('hides unavailable app skills when exposeUnavailable is false', async () => {
+    const ctx = new Context()
+    await ctx.plugin(SkillRegistry)
+    await ctx.plugin(DesktopHarness, { exposeUnavailable: false })
+    try {
+      const report = await probeDesktopHarnesses()
+      const catalog = await ctx.skills.list()
+      const skillNames = catalog.map(s => s.name)
+      expect(skillNames).toContain('desktop-harness')
+      if (!report.targets.zotero?.ready) {
+        expect(skillNames).not.toContain('harness-zotero')
+      }
+      if (!report.targets.illustrator?.ready) {
+        expect(skillNames).not.toContain('harness-illustrator')
+      }
+    } finally {
+      await ctx.fiber.dispose()
+    }
+  })
+})

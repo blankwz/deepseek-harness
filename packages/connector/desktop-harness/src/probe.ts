@@ -1,0 +1,311 @@
+/**
+ * Runtime environment prober for desktop CLI harnesses (WPS/MS Office, Zotero,
+ * Photoshop, Illustrator, and any auto-discovered `cli-anything-*` binaries).
+ */
+
+import { execFile } from 'node:child_process'
+import { access, readdir } from 'node:fs/promises'
+import { delimiter, join } from 'node:path'
+import { promisify } from 'node:util'
+
+const execFileAsync = promisify(execFile)
+
+/** Known built-in desktop harness identifiers. */
+export type BuiltinHarnessId = 'wps' | 'zotero' | 'photoshop' | 'illustrator'
+
+/** Available rendering backend for the bundled JSON-driven PPT engine. */
+export type PptEngineBackend = 'wps-com' | 'office-com' | 'python-pptx' | 'unavailable'
+
+/** Status of a single desktop application harness. */
+export interface HarnessTargetStatus {
+  readonly id: string
+  readonly cliName: string
+  readonly cliPath: string | null
+  readonly comProgIds: readonly string[]
+  readonly appDetected: boolean
+  readonly ready: boolean
+  readonly notes: string
+}
+
+/** Python interpreter and library readiness for desktop harnesses and pptengine. */
+export interface PythonProbeStatus {
+  readonly executable: string | null
+  readonly version: string | null
+  readonly modules: Readonly<Record<string, boolean>>
+}
+
+/** Complete environment probe snapshot. */
+export interface DesktopHarnessProbeReport {
+  readonly platform: NodeJS.Platform
+  readonly probedAt: string
+  readonly python: PythonProbeStatus
+  readonly pptEngineBackend: PptEngineBackend
+  readonly targets: Readonly<Record<string, HarnessTargetStatus>>
+  readonly discoveredClis: readonly string[]
+}
+
+const BUILTIN_COM_PROGIDS: Readonly<Record<BuiltinHarnessId, readonly string[]>> = {
+  wps: [
+    'KWPS.Application',
+    'KET.Application',
+    'KWPP.Application',
+    'Word.Application',
+    'Excel.Application',
+    'PowerPoint.Application',
+  ],
+  zotero: [],
+  photoshop: ['Photoshop.Application'],
+  illustrator: ['Illustrator.Application'],
+}
+
+const PYTHON_MODULES = ['win32com', 'click', 'PIL', 'fitz', 'pptx', 'docx', 'openpyxl'] as const
+
+async function fileExists(targetPath: string): Promise<boolean> {
+  try {
+    await access(targetPath)
+    return true
+  } catch {
+    return false
+  }
+}
+
+async function resolveExecutableOnPath(command: string, platform: NodeJS.Platform): Promise<string | null> {
+  const pathEnv = process.env.PATH ?? ''
+  if (!pathEnv) return null
+  const dirs = pathEnv.split(delimiter).filter(Boolean)
+  const exts = platform === 'win32' ? ['.exe', '.cmd', '.bat', ''] : ['']
+  for (const dir of dirs) {
+    for (const ext of exts) {
+      const candidate = join(dir, `${command}${ext}`)
+      if (await fileExists(candidate)) return candidate
+    }
+  }
+  return null
+}
+
+/** Scan PATH directories for any installed `cli-anything-*` executable. */
+export async function discoverCliAnythingBinaries(platform: NodeJS.Platform = process.platform): Promise<string[]> {
+  const pathEnv = process.env.PATH ?? ''
+  if (!pathEnv) return []
+  const dirs = Array.from(new Set(pathEnv.split(delimiter).filter(Boolean)))
+  const found = new Set<string>()
+  const prefix = 'cli-anything-'
+  const winExtRe = /\.(exe|cmd|bat)$/iu
+
+  await Promise.all(dirs.map(async (dir) => {
+    try {
+      const entries = await readdir(dir)
+      for (const entry of entries) {
+        const lower = entry.toLowerCase()
+        if (!lower.startsWith(prefix)) continue
+        if (platform === 'win32' && !winExtRe.test(lower)) continue
+        const normalized = platform === 'win32' ? lower.replace(winExtRe, '') : entry
+        if (normalized.length > prefix.length) found.add(normalized)
+      }
+    } catch {
+      // Ignore unreadable or non-existent PATH directories.
+    }
+  }))
+
+  return Array.from(found).sort()
+}
+
+async function probePython(pythonExecutable?: string): Promise<PythonProbeStatus> {
+  const candidates = pythonExecutable ? [pythonExecutable] : ['python', 'python3']
+  const script = [
+    'import importlib.util, json, sys',
+    `mods = ${JSON.stringify(PYTHON_MODULES)}`,
+    'print(json.dumps({"exe": sys.executable, "ver": sys.version.split()[0], "mods": {m: bool(importlib.util.find_spec(m)) for m in mods}}))',
+  ].join('\n')
+
+  for (const candidate of candidates) {
+    try {
+      const { stdout } = await execFileAsync(candidate, ['-c', script], {
+        timeout: 5000,
+        windowsHide: true,
+      })
+      const parsed: unknown = JSON.parse(stdout.trim())
+      if (typeof parsed === 'object' && parsed !== null) {
+        const record = parsed as { exe?: unknown; ver?: unknown; mods?: unknown }
+        const modules: Record<string, boolean> = {}
+        const rawMods = typeof record.mods === 'object' && record.mods !== null
+          ? record.mods as Record<string, unknown>
+          : {}
+        for (const mod of PYTHON_MODULES) {
+          modules[mod] = rawMods[mod] === true
+        }
+        return {
+          executable: typeof record.exe === 'string' ? record.exe : candidate,
+          version: typeof record.ver === 'string' ? record.ver : null,
+          modules,
+        }
+      }
+    } catch {
+      // Try next Python candidate.
+    }
+  }
+
+  return {
+    executable: null,
+    version: null,
+    modules: Object.fromEntries(PYTHON_MODULES.map(m => [m, false])),
+  }
+}
+
+async function probeWindowsComProgIds(progIds: readonly string[]): Promise<string[]> {
+  if (process.platform !== 'win32' || progIds.length === 0) return []
+  const detected: string[] = []
+  await Promise.all(progIds.map(async (progId) => {
+    try {
+      await execFileAsync('reg', ['query', `HKCR\\${progId}`], {
+        timeout: 3000,
+        windowsHide: true,
+      })
+      detected.push(progId)
+    } catch {
+      // ProgID not registered on this host.
+    }
+  }))
+  return detected.sort()
+}
+
+async function probeZoteroInstalled(): Promise<boolean> {
+  const userProfile = process.env.USERPROFILE ?? process.env.HOME ?? ''
+  const candidates = process.platform === 'win32'
+    ? [
+      join(userProfile, 'Zotero', 'zotero.sqlite'),
+      'C:\\Program Files\\Zotero\\zotero.exe',
+      'C:\\Program Files (x86)\\Zotero\\zotero.exe',
+    ]
+    : [
+      join(userProfile, 'Zotero', 'zotero.sqlite'),
+      '/Applications/Zotero.app',
+      '/usr/bin/zotero',
+    ]
+  for (const candidate of candidates) {
+    if (candidate && await fileExists(candidate)) return true
+  }
+  return false
+}
+
+/** Determine the best available rendering backend for the bundled pptengine. */
+export function selectPptEngineBackend(
+  python: PythonProbeStatus,
+  detectedComProgIds: readonly string[],
+): PptEngineBackend {
+  if (!python.executable) return 'unavailable'
+  if (python.modules.win32com === true) {
+    if (detectedComProgIds.includes('KWPP.Application')) return 'wps-com'
+    if (detectedComProgIds.includes('PowerPoint.Application')) return 'office-com'
+  }
+  if (python.modules.pptx === true) return 'python-pptx'
+  return 'unavailable'
+}
+
+/** Run a complete, read-only environment probe for desktop harnesses. */
+export async function probeDesktopHarnesses(options?: {
+  pythonExecutable?: string | undefined
+  platform?: NodeJS.Platform | undefined
+}): Promise<DesktopHarnessProbeReport> {
+  const platform = options?.platform ?? process.platform
+  const allProgIds = [
+    ...BUILTIN_COM_PROGIDS.wps,
+    ...BUILTIN_COM_PROGIDS.photoshop,
+    ...BUILTIN_COM_PROGIDS.illustrator,
+  ]
+
+  const [python, discoveredClis, detectedCom, zoteroDetected, wpsCli, zoteroCli, psCli, aiCli] = await Promise.all([
+    probePython(options?.pythonExecutable),
+    discoverCliAnythingBinaries(platform),
+    probeWindowsComProgIds(allProgIds),
+    probeZoteroInstalled(),
+    resolveExecutableOnPath('cli-anything-wps', platform),
+    resolveExecutableOnPath('cli-anything-zotero', platform),
+    resolveExecutableOnPath('cli-anything-photoshop', platform),
+    resolveExecutableOnPath('cli-anything-illustrator', platform),
+  ])
+
+  const wpsCom = detectedCom.filter(id => BUILTIN_COM_PROGIDS.wps.includes(id))
+  const psCom = detectedCom.filter(id => BUILTIN_COM_PROGIDS.photoshop.includes(id))
+  const aiCom = detectedCom.filter(id => BUILTIN_COM_PROGIDS.illustrator.includes(id))
+  const pptEngineBackend = selectPptEngineBackend(python, wpsCom)
+
+  const targets: Record<string, HarnessTargetStatus> = {
+    wps: {
+      id: 'wps',
+      cliName: 'cli-anything-wps',
+      cliPath: wpsCli,
+      comProgIds: wpsCom,
+      appDetected: wpsCom.length > 0,
+      ready: Boolean(wpsCli) || (python.modules.win32com === true && wpsCom.length > 0) || python.modules.pptx === true,
+      notes: wpsCli
+        ? 'cli-anything-wps CLI detected on PATH'
+        : pptEngineBackend !== 'unavailable'
+          ? `Bundled pptengine ready via ${pptEngineBackend}`
+          : 'Install WPS/MS Office + pywin32 or cli-anything-wps',
+    },
+    zotero: {
+      id: 'zotero',
+      cliName: 'cli-anything-zotero',
+      cliPath: zoteroCli,
+      comProgIds: [],
+      appDetected: zoteroDetected,
+      ready: Boolean(zoteroCli) || zoteroDetected,
+      notes: zoteroCli
+        ? 'cli-anything-zotero CLI detected on PATH'
+        : zoteroDetected
+          ? 'Local Zotero installation detected'
+          : 'Zotero not detected on this host',
+    },
+    photoshop: {
+      id: 'photoshop',
+      cliName: 'cli-anything-photoshop',
+      cliPath: psCli,
+      comProgIds: psCom,
+      appDetected: psCom.length > 0,
+      ready: Boolean(psCli) || (python.modules.win32com === true && psCom.length > 0),
+      notes: psCli
+        ? 'cli-anything-photoshop CLI detected on PATH'
+        : psCom.length > 0
+          ? 'Photoshop COM ProgID detected (pywin32 bridge available)'
+          : 'Adobe Photoshop not detected on this host',
+    },
+    illustrator: {
+      id: 'illustrator',
+      cliName: 'cli-anything-illustrator',
+      cliPath: aiCli,
+      comProgIds: aiCom,
+      appDetected: aiCom.length > 0,
+      ready: Boolean(aiCli) || (python.modules.win32com === true && aiCom.length > 0),
+      notes: aiCli
+        ? 'cli-anything-illustrator CLI detected on PATH'
+        : aiCom.length > 0
+          ? 'Illustrator COM ProgID detected (pywin32 bridge available)'
+          : 'Adobe Illustrator not detected on this host',
+    },
+  }
+
+  for (const cli of discoveredClis) {
+    const suffix = cli.replace(/^cli-anything-/u, '')
+    if (suffix in targets) continue
+    const resolved = await resolveExecutableOnPath(cli, platform)
+    targets[suffix] = {
+      id: suffix,
+      cliName: cli,
+      cliPath: resolved,
+      comProgIds: [],
+      appDetected: Boolean(resolved),
+      ready: Boolean(resolved),
+      notes: `Auto-discovered CLI harness ${cli}`,
+    }
+  }
+
+  return {
+    platform,
+    probedAt: new Date().toISOString(),
+    python,
+    pptEngineBackend,
+    targets,
+    discoveredClis,
+  }
+}

@@ -1,0 +1,340 @@
+/**
+ * Host Cordis plugin for @deepseek-ai/dsh-desktop-harness.
+ *
+ * Brings the CLI-Anything / harness-anything methodology natively into DSH:
+ * 1. Probes the host environment (Python, pywin32, COM ProgIDs, cli-anything-* CLIs).
+ * 2. Progressively registers only available desktop harness skills in `ctx.skills`.
+ * 3. Injects a concise 3-tier Desktop Control routing policy into `ctx.systemPrompt`.
+ * 4. Exposes `desktop_harness_status` and `desktop_harness_render_ppt` tools.
+ */
+
+import { execFile } from 'node:child_process'
+import { readFile } from 'node:fs/promises'
+import { isAbsolute, join, resolve, sep } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { promisify } from 'node:util'
+import type { Context } from '@deepseek-ai/cordis'
+import z from '@deepseek-ai/schemastery'
+import { BUNDLED_SKILL_RANK, type SkillCandidate } from '@deepseek-ai/dsh-skill'
+import type {} from '@deepseek-ai/dsh-system-prompt'
+import { defineTool } from '@deepseek-ai/dsh-tools'
+import {
+  probeDesktopHarnesses,
+  type BuiltinHarnessId,
+  type DesktopHarnessProbeReport,
+} from './probe.js'
+
+const execFileAsync = promisify(execFile)
+
+const BUILTIN_SKILL_MAP: Readonly<Record<BuiltinHarnessId, string>> = {
+  wps: 'harness-wps',
+  zotero: 'harness-zotero',
+  photoshop: 'harness-photoshop',
+  illustrator: 'harness-illustrator',
+}
+
+const DESKTOP_HARNESS_ROUTING_PROMPT = [
+  '[Desktop Control Policy - CLI Harness First]',
+  'When operating desktop applications or generating rich Office/design deliverables on this host, follow this 3-tier priority:',
+  '1. L1 Structured CLI Harness (Preferred): Use `desktop_harness_status` to verify installed desktop harnesses, load the matching `harness-*` or `desktop-harness` skill on demand, and invoke `cli-anything-* --json` or `desktop_harness_render_ppt` instead of pixel clicking.',
+  '2. L2 Protocol / Headless Engines: Use MCP servers, HTTP APIs, or `office-kit` (`document_render`, `document_convert`, `document_recalculate`) when no local GUI harness is needed.',
+  '3. L3 Visual CUA (Fallback Only): Use desktop screenshot/mouse CUA only when the target application has no CLI, COM, or API harness.',
+  'Before running heavy COM rendering (e.g., multi-slide PPT generation), prefer presenting a concise outline/theme confirmation card with `render_a2ui` if user preferences are open, and after rendering inspect output pages via `document_render`.',
+].join('\n')
+
+/** Configuration for @deepseek-ai/dsh-desktop-harness. */
+export interface Config {
+  /** Absolute assets directory containing `skills/` and `pptengine/`; defaults to packaged assets. */
+  assetRoot?: string
+  /** Optional Python executable override for probing and pptengine execution. */
+  pythonExecutable?: string
+  /** When true, expose all built-in harness skills even if the target software is not detected locally. @default false */
+  exposeUnavailable?: boolean
+  /** Timeout in milliseconds for `desktop_harness_render_ppt`. @default 120000 */
+  renderTimeoutMs?: number
+}
+
+/** Resolved configuration with schema defaults applied. */
+export interface ResolvedConfig extends Config {
+  exposeUnavailable: boolean
+  renderTimeoutMs: number
+}
+
+/** Validated plugin configuration schema. */
+export const Config: z<Config, ResolvedConfig> = z.object({
+  assetRoot: z.string().min(1),
+  pythonExecutable: z.string().min(1),
+  exposeUnavailable: z.boolean().default(false),
+  renderTimeoutMs: z.number().min(5000).max(600000).default(120000),
+})
+
+/** Cordis plugin identity. */
+export const name = 'desktop-harness'
+/** Required Cordis services. */
+export const inject = ['skills']
+
+function parseSkillMarkdown(raw: string, filePath: string): { description: string; content: string } {
+  const match = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/u.exec(raw)
+  if (match?.[1] === undefined) throw new Error(`desktop-harness: ${filePath} is missing YAML frontmatter`)
+  const descMatch = /^description:\s*(.+)$/mu.exec(match[1])
+  const description = descMatch?.[1]?.trim().replace(/^["']|["']$/gu, '')
+  if (!description) {
+    throw new Error(`desktop-harness: ${filePath} is missing a description`)
+  }
+  return { description, content: raw.slice(match[0].length).trim() }
+}
+
+function formatProbeSummaryMarkdown(report: DesktopHarnessProbeReport): string {
+  const lines: string[] = [
+    '## Host Probe Snapshot',
+    '',
+    `- Platform: \`${report.platform}\``,
+    `- Python: \`${report.python.executable ?? 'not found'}\`${report.python.version ? ` (${report.python.version})` : ''}`,
+    `- PPT Engine Backend: \`${report.pptEngineBackend}\``,
+    '',
+    '| Target | CLI | COM / App | Ready | Notes |',
+    '| :--- | :--- | :--- | :--- | :--- |',
+  ]
+  for (const target of Object.values(report.targets)) {
+    const cliStatus = target.cliPath ? target.cliName : 'none'
+    const appStatus = target.comProgIds.length > 0
+      ? target.comProgIds.join(', ')
+      : target.appDetected
+        ? 'detected'
+        : 'not detected'
+    lines.push(`| ${target.id} | ${cliStatus} | ${appStatus} | ${target.ready ? 'yes' : 'no'} | ${target.notes} |`)
+  }
+  return lines.join('\n')
+}
+
+/**
+ * Mount the desktop harness skill provider, 3-tier routing system prompt, and
+ * diagnostic / JSON-driven PPT rendering tools.
+ */
+export function apply(ctx: Context, config: ResolvedConfig): void {
+  const assetRoot = config.assetRoot ?? fileURLToPath(new URL('../assets/', import.meta.url))
+  if (!isAbsolute(assetRoot)) throw new Error('desktop-harness: assetRoot must be an absolute directory')
+  const skillsRoot = join(assetRoot, 'skills')
+  const pptEngineScript = join(assetRoot, 'pptengine', 'render_ppt.py')
+
+  let cachedProbe: Promise<DesktopHarnessProbeReport> | null = null
+  let invalidateSkillCatalog: (() => void) | null = null
+
+  ctx.effect(() => () => {
+    cachedProbe = null
+    invalidateSkillCatalog = null
+  }, 'desktop-harness: probe cache cleanup')
+
+  const getProbe = (refresh = false): Promise<DesktopHarnessProbeReport> => {
+    if (refresh || cachedProbe === null) {
+      const pending = probeDesktopHarnesses({ pythonExecutable: config.pythonExecutable })
+      cachedProbe = pending.catch((err: unknown) => {
+        if (cachedProbe === pending) cachedProbe = null
+        throw err
+      })
+    }
+    return cachedProbe
+  }
+
+  async function readBundledSkill(skillFolder: string, signal?: AbortSignal): Promise<{ description: string; content: string } | null> {
+    const filePath = join(skillsRoot, skillFolder, 'SKILL.md')
+    try {
+      const raw = await readFile(filePath, { encoding: 'utf8', signal })
+      return parseSkillMarkdown(raw, filePath)
+    } catch (error) {
+      if (signal?.aborted === true) throw error
+      ctx.logger.warn(`desktop-harness: failed to read skill "${skillFolder}": ${String(error)}`)
+      return null
+    }
+  }
+
+  const providerName = 'dsh-desktop-harness'
+
+  ctx.skills.registerProvider((control) => {
+    invalidateSkillCatalog = () => { control.invalidate() }
+    return {
+      name: providerName,
+      async list(options) {
+        const report = await getProbe(false)
+        const candidates: SkillCandidate[] = []
+
+        const master = await readBundledSkill('desktop-harness', options.signal)
+        if (master) {
+          const directory = join(skillsRoot, 'desktop-harness')
+          candidates.push({
+            name: 'desktop-harness',
+            description: master.description,
+            invocation: { modelInvocable: true, userInvocable: true },
+            provider: providerName,
+            source: 'bundled',
+            rank: BUNDLED_SKILL_RANK,
+            resourceBase: { kind: 'directory', path: directory.split(sep).join('/') },
+            locator: join(directory, 'SKILL.md'),
+          })
+        }
+
+        for (const [targetId, skillName] of Object.entries(BUILTIN_SKILL_MAP) as Array<[BuiltinHarnessId, string]>) {
+          const status = report.targets[targetId]
+          if (!config.exposeUnavailable && status?.ready !== true) continue
+          const parsed = await readBundledSkill(skillName, options.signal)
+          if (!parsed) continue
+          const directory = join(skillsRoot, skillName)
+          candidates.push({
+            name: skillName,
+            description: parsed.description,
+            invocation: { modelInvocable: true, userInvocable: true },
+            provider: providerName,
+            source: 'bundled',
+            rank: BUNDLED_SKILL_RANK,
+            resourceBase: { kind: 'directory', path: directory.split(sep).join('/') },
+            locator: join(directory, 'SKILL.md'),
+          })
+        }
+
+        return { candidates, complete: true }
+      },
+      async get(candidate, options) {
+        const { rank: _rank, locator: _locator, ...summary } = candidate
+        const fresh = await readBundledSkill(candidate.name, options.signal)
+        if (!fresh) return undefined
+        const latest = await getProbe(false)
+        if (candidate.name === 'desktop-harness') {
+          return {
+            ...summary,
+            content: `${fresh.content}\n\n${formatProbeSummaryMarkdown(latest)}`,
+          }
+        }
+        const targetId = candidate.name.replace(/^harness-/u, '')
+        const latestTarget = latest.targets[targetId]
+        const runtimeNote = latestTarget
+          ? `\n\n## Runtime Status\n\n- Ready: \`${latestTarget.ready}\`\n- CLI: \`${latestTarget.cliPath ?? 'not installed'}\`\n- COM ProgIDs: \`${latestTarget.comProgIds.join(', ') || 'none'}\`\n- Notes: ${latestTarget.notes}`
+          : ''
+        return {
+          ...summary,
+          content: `${fresh.content}${runtimeNote}`,
+        }
+      },
+    }
+  })
+
+  ctx.inject(['systemPrompt'], (spCtx) => {
+    spCtx.effect(() => spCtx.systemPrompt.section({
+      name: 'desktop-harness-routing',
+      order: 62,
+      interpolate: false,
+      text: DESKTOP_HARNESS_ROUTING_PROMPT,
+    }), 'desktop-harness: routing policy')
+  })
+
+  ctx.inject(['tools'], (toolCtx) => {
+    toolCtx.effect(() => toolCtx.tools.register(defineTool({
+      name: 'desktop_harness_status',
+      description: 'Inspect installed desktop CLI harnesses (cli-anything-*), Windows COM ProgIDs (WPS, MS Office, Photoshop, Illustrator), Zotero, Python/pywin32 readiness, and the active JSON PPT rendering backend.',
+      parameters: {
+        refresh: {
+          type: 'boolean',
+          description: 'Set true to re-probe the host environment instead of returning the cached snapshot.',
+        },
+      },
+      output: {
+        schema: { type: 'string' },
+        render: (_args, value) => [{ type: 'text', text: value }],
+      },
+      async execute(args) {
+        const refresh = args.refresh === true
+        const report = await getProbe(refresh)
+        if (refresh) invalidateSkillCatalog?.()
+        return JSON.stringify(report, null, 2)
+      },
+    })), 'desktop-harness: desktop_harness_status tool')
+
+    toolCtx.effect(() => toolCtx.tools.register(defineTool({
+      name: 'desktop_harness_render_ppt',
+      description: 'Render a presentation from a structured slides.json file using the bundled path-agnostic pptengine (auto-routes WPS COM -> MS PowerPoint COM -> python-pptx fallback, generates PIL graphic assets, and exports PPTX + optional PDF).',
+      parameters: {
+        specPath: {
+          type: 'string',
+          required: true,
+          description: 'Path to the input slides.json specification file.',
+        },
+        outputPath: {
+          type: 'string',
+          required: true,
+          description: 'Target .pptx file path to create.',
+        },
+        exportPdf: {
+          type: 'boolean',
+          description: 'When true and running on a COM backend, also export a sibling .pdf for visual verification. Defaults to true.',
+        },
+        backend: {
+          type: 'string',
+          description: 'Rendering backend: "auto" (default), "wps", "office", or "pptx".',
+        },
+        dryRun: {
+          type: 'boolean',
+          description: 'Validate slides.json schema and theme without opening WPS/Office or writing output.',
+        },
+      },
+      output: {
+        schema: { type: 'string' },
+        render: (_args, value) => [{ type: 'text', text: value }],
+      },
+      async execute(args) {
+        const report = await getProbe(false)
+        const pythonExe = config.pythonExecutable ?? report.python.executable
+        if (!pythonExe) {
+          return JSON.stringify({
+            ok: false,
+            error: 'Python 3.10+ interpreter not found on this host.',
+          })
+        }
+
+        const allowedBackends = new Set(['auto', 'wps', 'office', 'pptx'])
+        const backend = typeof args.backend === 'string' && args.backend.length > 0 ? args.backend : 'auto'
+        if (!allowedBackends.has(backend)) {
+          return JSON.stringify({
+            ok: false,
+            error: `Invalid backend "${backend}". Expected one of: auto, wps, office, pptx.`,
+          })
+        }
+
+        const resolvedSpec = resolve(args.specPath)
+        const resolvedOutput = resolve(args.outputPath)
+        const cliArgs = [
+          pptEngineScript,
+          '--spec',
+          resolvedSpec,
+          '--output',
+          resolvedOutput,
+          '--backend',
+          backend,
+        ]
+        if (args.exportPdf === false) cliArgs.push('--no-pdf')
+        if (args.dryRun === true) cliArgs.push('--dry-run')
+
+        try {
+          const { stdout, stderr } = await execFileAsync(pythonExe, cliArgs, {
+            timeout: config.renderTimeoutMs,
+            windowsHide: true,
+          })
+          const trimmed = stdout.trim()
+          if (trimmed.startsWith('{')) return trimmed
+          return JSON.stringify({
+            ok: true,
+            stdout: trimmed,
+            stderr: stderr.trim() || undefined,
+          })
+        } catch (error) {
+          const err = error as { stdout?: string; stderr?: string; message?: string }
+          const out = typeof err.stdout === 'string' ? err.stdout.trim() : ''
+          if (out.startsWith('{')) return out
+          return JSON.stringify({
+            ok: false,
+            error: err.message ?? String(error),
+            stderr: typeof err.stderr === 'string' ? err.stderr.trim() : undefined,
+          })
+        }
+      },
+    })), 'desktop-harness: desktop_harness_render_ppt tool')
+  })
+}

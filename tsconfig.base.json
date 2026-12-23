@@ -269,6 +269,8 @@
       "@deepseek-ai/dsh-cli-account/types": ["./packages/connector/cli-account/src/types.ts"],
       "@deepseek-ai/dsh-upstream-skills": ["./packages/connector/upstream-skills/src"],
       "@deepseek-ai/dsh-upstream-skills/types": ["./packages/connector/upstream-skills/src/types.ts"],
+      "@deepseek-ai/dsh-desktop-harness": ["./packages/connector/desktop-harness/src"],
+      "@deepseek-ai/dsh-desktop-harness/probe": ["./packages/connector/desktop-harness/src/probe.ts"],
       "@deepseek-ai/dsh-cordis-host-runner": ["./packages/extensions/cordis-host-runner/src/index.ts"],
       "@deepseek-ai/dsh-cordis-host-runner/types": ["./packages/extensions/cordis-host-runner/src/types.ts"],
       "@deepseek-ai/dsh-command-feedback/types": ["./packages/feedback/command-feedback/src/types.ts"],
