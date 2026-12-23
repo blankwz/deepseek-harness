@@ -1,5 +1,12 @@
 # AGENTS.md
 
+## Fork 最高宪法与项目目标（必读）
+
+开始任何开发前请先阅读根目录 [SEEFLOW_DSH_VISION.md](SEEFLOW_DSH_VISION.md)：
+1. **严禁 Emoji**：全项目 UI、按钮、标签、注释、文档与对话输出严禁使用任何 Unicode Emoji，一律使用纯文字或极简 SVG 图标。
+2. **默认纯净原生 DSH 界面 + 单一 Seeflow 入口**：启动默认进入原生 DSH 对话界面，界面上最多保留唯一一个「Seeflow 编排」入口（`packages/client/ui-seeflow`），点击进入 Seeflow 编排器编辑 Agent（独立仓库位于 `G:\AICODE\202611_Seeflow`）。
+3. 未经用户明确指令，不得自动 `git push`。
+
 DeepSeek Harness is an all-plugin Cordis agent harness. Read [docs/architecture.md](docs/architecture.md) before changing `packages/`; follow [docs/AGENTS.md](docs/AGENTS.md) for documentation.
 
 ## Coding standards
