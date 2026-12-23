@@ -1,0 +1,24 @@
+{
+  "name": "@deepseek-ai/dsh-task-ledger",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Cross-session Markdown project task board (T-NNN.md) and permanent conversation requirement/result archiver for DSH Bots",
+  "license": "MIT",
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./store": "./src/store.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "workspace:~",
+    "@deepseek-ai/dsh-tools": "workspace:*"
+  }
+}
