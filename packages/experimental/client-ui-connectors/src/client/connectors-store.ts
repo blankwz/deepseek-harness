@@ -4,15 +4,24 @@ import type { BundleInfo } from '@deepseek-ai/dsh-api-remotes/client'
 import type { LocaleSnapshot } from '@deepseek-ai/dsh-client-locale/client'
 import { createSnapshotStore, type SnapshotStore } from '@deepseek-ai/dsh-client-store'
 import type { HostObservable } from '@deepseek-ai/dsh-client-ui-slots/client'
-import { CONNECTORS } from './connectors.ts'
+import { CONNECTORS, type ConnectorId } from './connectors.ts'
 
 /** Whether the profile holds a connector's bundle, and whether it is switched on. */
 export type ConnectorStatus = 'missing' | 'installed' | 'enabled'
+
+/** Host-resolved installation target for one official connector. */
+export interface ConnectorInstallTarget {
+  readonly spec: string
+  readonly version: string
+  readonly source: 'workspace' | 'registry'
+}
 
 /** The tab's state; connectors are keyed by package name once a read succeeded. */
 export interface ConnectorsState {
   readonly status: 'idle' | 'loading' | 'ready' | 'error'
   readonly connectors: Readonly<Record<string, ConnectorStatus>>
+  /** Host-resolved install specs keyed by package name, enabling one-click install in source checkouts. */
+  readonly installTargets: Readonly<Record<string, ConnectorInstallTarget>>
   /** Package names of the connectors whose switch is being written or read back. */
   readonly busy: readonly string[]
   /** Package name of the connector whose latest switch the Host did not apply; null once another switch starts. */
@@ -31,6 +40,8 @@ export interface ConnectorsFace {
   retry: () => void
   /** Switch an installed connector's bundle on or off, then read the states again. */
   setEnabled: (packageName: string, enabled: boolean) => void
+  /** Open the setup guide modal focused on one official connector. */
+  openGuide?: (id: ConnectorId) => void
 }
 
 /**
@@ -40,7 +51,7 @@ export interface ConnectorsFace {
 export class ConnectorsController {
   /** Tab state published to the tab. */
   readonly store: SnapshotStore<ConnectorsState> = createSnapshotStore<ConnectorsState>({
-    status: 'idle', connectors: {}, busy: [], failed: null,
+    status: 'idle', connectors: {}, installTargets: {}, busy: [], failed: null,
   })
   private read = 0
   private disposed = false
@@ -58,13 +69,14 @@ export class ConnectorsController {
    * @param version - the DSH release the install buttons ask for.
    * @returns the tab's state source and actions.
    */
-  face(version: string | undefined): ConnectorsFace {
+  face(version: string | undefined, openGuide?: (id: ConnectorId) => void): ConnectorsFace {
     return {
       hooks: { connectors: this.store, locale: this.ctx.locale },
       version,
       ensure: () => { if (this.store.getSnapshot().status === 'idle') void this.load() },
       retry: () => { void this.load() },
       setEnabled: (packageName, enabled) => { void this.setEnabled(packageName, enabled) },
+      ...openGuide === undefined ? {} : { openGuide },
     }
   }
 
@@ -78,16 +90,20 @@ export class ConnectorsController {
     // A ready list stays visible while a later read runs.
     if (this.store.getSnapshot().status !== 'ready') this.patch({ status: 'loading' })
     const names = CONNECTORS.map(connector => connector.packageName)
-    const answer = await this.ctx.remote.pluginManager.listBundles({ names })
+    const [answer, targets] = await Promise.all([
+      this.ctx.remote.pluginManager.listBundles({ names }),
+      fetchInstallTargets(),
+    ])
     if (this.disposed || read !== this.read) return
     if (!answer.ok) {
-      this.patch({ status: 'error' })
+      this.patch({ status: 'error', ...targets === undefined ? {} : { installTargets: targets } })
       return
     }
     const bundles = new Map(answer.value.map(bundle => [bundle.name, bundle]))
     this.patch({
       status: 'ready',
       connectors: Object.fromEntries(CONNECTORS.map(connector => [connector.packageName, statusOf(bundles.get(connector.packageName))])),
+      ...targets === undefined ? {} : { installTargets: targets },
     })
   }
 
@@ -111,4 +127,17 @@ export class ConnectorsController {
 function statusOf(bundle: BundleInfo | undefined): ConnectorStatus {
   if (bundle?.installed !== true) return 'missing'
   return bundle.enabled ? 'enabled' : 'installed'
+}
+
+async function fetchInstallTargets(): Promise<Readonly<Record<string, ConnectorInstallTarget>> | undefined> {
+  if (typeof fetch !== 'function') return undefined
+  try {
+    const response = await fetch('/api/connectors/install-targets', { credentials: 'same-origin' })
+    if (!response.ok) return undefined
+    const body = await response.json() as { targets?: Record<string, ConnectorInstallTarget> }
+    if (body.targets === undefined || typeof body.targets !== 'object' || body.targets === null) return undefined
+    return body.targets
+  } catch {
+    return undefined
+  }
 }

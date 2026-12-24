@@ -1776,14 +1776,15 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
     ? { sectionId: activeSection.id, entryId: view.entryId }
     : undefined
 
-  // Trigger initial version checks for unselected installed registry plugins so pending-update dots appear promptly.
+  // Defer background version checks for unselected registry plugins so opening the Plugins panel stays responsive.
   useEffect(() => {
     if (!loaded || state.status !== 'ready' || state.install.open) return
-    for (const pkg of mine) {
-      if (pkg.name !== openPkg?.name && pkg.installed && pkg.update === 'registry' && state.versions[pkg.name] === undefined) {
-        props.ensureVersions(pkg.name)
-      }
-    }
+    const pending = mine.filter(pkg => pkg.name !== openPkg?.name && pkg.installed && pkg.update === 'registry' && state.versions[pkg.name] === undefined)
+    if (pending.length === 0) return
+    const timer = setTimeout(() => {
+      for (const pkg of pending) props.ensureVersions(pkg.name)
+    }, 3000)
+    return () => { clearTimeout(timer) }
   }, [loaded, state.status, state.install.open, state.versions, mine, openPkg?.name, props.ensureVersions])
 
   const contributedTab = onInstalled ? undefined : tabs.find(item => item.id === tab)

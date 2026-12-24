@@ -7,8 +7,41 @@ interface WorkspaceManifest extends ProfileManifest {
   main?: string
 }
 
+interface WorkspaceIndexCache {
+  readonly expiresAt: number
+  readonly byName: ReadonlyMap<string, readonly string[]>
+}
+
+const WORKSPACE_INDEX_TTL_MS = 30_000
+const workspaceIndexCache = new Map<string, WorkspaceIndexCache>()
+
 function manifestAt(file: string): WorkspaceManifest {
   return JSON.parse(readFileSync(file, 'utf8')) as WorkspaceManifest
+}
+
+function workspacePackageFilesByName(root: string): ReadonlyMap<string, readonly string[]> {
+  const now = Date.now()
+  const cached = workspaceIndexCache.get(root)
+  if (cached !== undefined && cached.expiresAt > now) return cached.byName
+  const byName = new Map<string, string[]>()
+  const files = globSync('packages/*/*/package.json', { cwd: root })
+  for (const rel of files) {
+    const file = join(root, rel)
+    try {
+      const manifest = manifestAt(file)
+      if (typeof manifest.name !== 'string') continue
+      const list = byName.get(manifest.name)
+      if (list === undefined) byName.set(manifest.name, [file])
+      else list.push(file)
+    } catch {
+      // Ignore unreadable package manifests during scan.
+    }
+  }
+  // Cache only real multi-package workspaces so small ephemeral test fixtures always reflect immediate disk edits.
+  if (files.length >= 20) {
+    workspaceIndexCache.set(root, { expiresAt: now + WORKSPACE_INDEX_TTL_MS, byName })
+  }
+  return byName
 }
 
 /**
@@ -33,8 +66,10 @@ export function officialBundleInstallTarget(name: string, installAnchor: string,
     || manifestAt(join(root, 'package.json')).name !== '@deepseek-ai/dsh-root') {
     throw new Error(`Official bundle ${name}: source DSH installation ${anchor} requires its complete workspace checkout`)
   }
-  const matches = globSync('packages/*/*/package.json', { cwd: root })
-    .map(file => ({ file: join(root, file), manifest: manifestAt(join(root, file)) }))
+  const matchedFiles = workspacePackageFilesByName(root).get(name) ?? []
+  const matches = matchedFiles
+    .filter(file => existsSync(file))
+    .map(file => ({ file, manifest: manifestAt(file) }))
     .filter(entry => entry.manifest.name === name)
   const selected = matches[0]
   if (matches.length !== 1 || selected === undefined) {

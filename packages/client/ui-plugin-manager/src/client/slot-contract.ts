@@ -241,6 +241,8 @@ export interface PluginDetailShellProps {
   } | undefined
   /** Optional primary action rendered in the hero's action row. */
   readonly primaryAction?: PluginDetailShellAction | undefined
+  /** Optional secondary action rendered beside the primary action in the hero's action row. */
+  readonly secondaryAction?: PluginDetailShellAction | undefined
   /** Optional 16:9 feature preview shown beside the hero identity. */
   readonly preview?: {
     readonly src: string

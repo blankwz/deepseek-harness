@@ -3,7 +3,7 @@ import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import type { HostObservable } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { PluginSectionEntry, PluginSectionSnapshot } from '@deepseek-ai/dsh-client-ui-plugin-manager/client'
 import { CONNECTOR_ICONS } from './connector-icons.ts'
-import { CONNECTORS } from './connectors.ts'
+import { CONNECTORS, type ConnectorId } from './connectors.ts'
 import type { ConnectorsController } from './connectors-store.ts'
 import { OFFICIAL_ENTRY_PREFIX, SERVER_ENTRY_PREFIX } from './ConnectorDetail.tsx'
 import type { CustomServersController, CustomServersFace } from './custom-servers-store.ts'
@@ -36,6 +36,7 @@ export function createConnectorsSectionSource(
   ctx: ClientContext,
   t: (key: ConnectorsLocaleKey, params?: Record<string, string>) => string,
   connectors: ConnectorsController,
+  openGuide?: (id: ConnectorId) => void,
 ): ConnectorsSectionSource {
   const listeners = new Set<() => void>()
   let customController: CustomServersController | undefined
@@ -90,18 +91,30 @@ export function createConnectorsSectionSource(
         },
       }))
       : []
+    const menuItems = [
+      ...(customAvailable
+        ? [
+          { id: 'add-server', label: t('custom.add'), onSelect: actions.add },
+          { id: 'import-servers', label: t('import.action'), onSelect: actions.import },
+        ]
+        : []),
+      ...(openGuide === undefined
+        ? []
+        : [{ id: 'connector-guide', label: t('guide.menuAction'), onSelect: () => { openGuide('feishu') } }]),
+    ]
     return {
       label: t('title'),
       entries: [...customEntries, ...officialEntries],
       ownedPackages: OWNED_PACKAGES,
       initiallyVisibleCount: INITIAL_VISIBLE_COUNT,
-      ...(customAvailable
-        ? { action: { id: 'add-server', label: t('custom.add'),
-          items: [
-            { id: 'add-server', label: t('custom.add'), onSelect: actions.add },
-            { id: 'import-servers', label: t('import.action'), onSelect: actions.import },
-          ],
-        } }
+      ...(menuItems.length > 0
+        ? {
+          action: {
+            id: 'add-server',
+            label: customAvailable ? t('custom.add') : t('guide.menuAction'),
+            items: menuItems,
+          },
+        }
         : {}),
     }
   }

@@ -5,7 +5,10 @@
  * the account of each OAuth server row that is on.
  */
 import { createHash, createHmac, randomBytes } from 'node:crypto'
+import { existsSync, readFileSync, realpathSync } from 'node:fs'
+import type { IncomingMessage, ServerResponse } from 'node:http'
 import { homedir } from 'node:os'
+import { join, resolve } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import { FiberState, type Context } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
@@ -39,6 +42,78 @@ declare module '@deepseek-ai/cordis' {
 
 /** The module name of the MCP manager's server row plugin. */
 const SERVER_ROW = '@deepseek-ai/dsh-mcp-manager/server'
+
+const OFFICIAL_CONNECTOR_PACKAGES = [
+  { id: 'feishu', packageName: '@deepseek-ai/dsh-feishu' },
+  { id: 'wecom', packageName: '@deepseek-ai/dsh-wecom' },
+  { id: 'dingtalk', packageName: '@deepseek-ai/dsh-dingtalk' },
+  { id: 'tencent-meeting', packageName: '@deepseek-ai/dsh-tencent-meeting' },
+  { id: 'notion', packageName: '@deepseek-ai/dsh-notion' },
+  { id: 'tencent-docs', packageName: '@deepseek-ai/dsh-tencent-docs' },
+  { id: 'linear', packageName: '@deepseek-ai/dsh-linear' },
+] as const
+
+interface ConnectorInstallTargetInfo {
+  readonly spec: string
+  readonly version: string
+  readonly source: 'workspace' | 'registry'
+}
+
+interface HostWebServerLike {
+  register(route: {
+    readonly kind: 'exact'
+    readonly path: string
+    readonly handler: (req: IncomingMessage, res: ServerResponse) => void | Promise<void>
+  }): () => void
+}
+
+function readJsonFile(path: string): Record<string, unknown> | undefined {
+  try {
+    return JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>
+  } catch {
+    return undefined
+  }
+}
+
+let cachedOfficialInstallTargets: Record<string, ConnectorInstallTargetInfo> | undefined
+
+function resolveOfficialInstallTargets(): Record<string, ConnectorInstallTargetInfo> {
+  if (cachedOfficialInstallTargets !== undefined) return cachedOfficialInstallTargets
+  const selfPkg = readJsonFile(resolve(import.meta.dirname, '..', 'package.json'))
+    ?? readJsonFile(resolve(import.meta.dirname, '..', '..', 'package.json'))
+  const fallbackVersion = typeof selfPkg?.version === 'string' ? selfPkg.version : '0.0.0'
+
+  const connectorRoots = [
+    resolve(process.cwd(), 'packages', 'connector'),
+    resolve(import.meta.dirname, '..', '..', '..', 'connector'),
+    resolve(import.meta.dirname, '..', '..', '..', '..', 'packages', 'connector'),
+  ]
+  const workspaceConnectorRoot = connectorRoots.find(dir => existsSync(dir))
+
+  const targets: Record<string, ConnectorInstallTargetInfo> = {}
+  for (const { id, packageName } of OFFICIAL_CONNECTOR_PACKAGES) {
+    if (workspaceConnectorRoot !== undefined) {
+      const candidateDir = join(workspaceConnectorRoot, id)
+      const manifest = readJsonFile(join(candidateDir, 'package.json'))
+      if (manifest?.name === packageName && typeof manifest.version === 'string') {
+        const realDir = realpathSync(candidateDir)
+        targets[packageName] = {
+          spec: `link:${realDir}`,
+          version: manifest.version,
+          source: 'workspace',
+        }
+        continue
+      }
+    }
+    targets[packageName] = {
+      spec: `${packageName}@${fallbackVersion}`,
+      version: fallbackVersion,
+      source: 'registry',
+    }
+  }
+  cachedOfficialInstallTargets = targets
+  return targets
+}
 
 type Row = ReturnType<ConfigEditor['configuration']>[number]
 type RowConfig = Readonly<Record<string, JsonValue>>
@@ -146,6 +221,26 @@ export class Connectors extends TypertRemoteService {
     ctx.on('plugin-manager/changed', () => { this.changed() })
     ctx.effect(() => () => { this.lifetime.abort() }, 'connectors: server streams')
     ctx.inject(['mcpAccounts', 'configEditor'], (scope) => { this.showAccounts(scope) })
+    ctx.inject(['webServer' as never], (scope) => {
+      const webServer = (scope as unknown as { webServer?: HostWebServerLike }).webServer
+      if (webServer === undefined) return
+      scope.effect(() => webServer.register({
+        kind: 'exact',
+        path: '/api/connectors/install-targets',
+        handler(req: IncomingMessage, res: ServerResponse) {
+          if (req.method !== 'GET') {
+            res.statusCode = 405
+            res.setHeader('content-type', 'application/json; charset=utf-8')
+            res.end(JSON.stringify({ error: 'Method not allowed' }))
+            return
+          }
+          res.statusCode = 200
+          res.setHeader('content-type', 'application/json; charset=utf-8')
+          res.setHeader('cache-control', 'no-store')
+          res.end(JSON.stringify({ targets: resolveOfficialInstallTargets() }))
+        },
+      }), 'connectors: install targets route')
+    })
   }
 
   /**

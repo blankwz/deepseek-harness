@@ -64,7 +64,7 @@ function customViewOf(entryId: string): CustomServersView | undefined {
  * @returns the official connector install view or the custom MCP server editor.
  */
 export function ConnectorDetail(props: ConnectorDetailProps): ReactNode {
-  const { entryId, install, clearSelection, t, ensure, retry, version, renderSlot, renderFactorySlot } = props
+  const { entryId, install, clearSelection, t, ensure, retry, version, openGuide, renderSlot, renderFactorySlot } = props
   const state = props.useConnectors(snapshot => snapshot)
   const language = props.useLocale(snapshot => snapshot.active)
   useEffect(() => { ensure() }, [ensure])
@@ -84,6 +84,8 @@ export function ConnectorDetail(props: ConnectorDetailProps): ReactNode {
 
   const title = t(`${connector.id}.title`)
   const [englishPreview, chinesePreview] = PREVIEWS[connector.id]
+  const resolvedTarget = state.installTargets?.[connector.packageName]
+    ?? (version === undefined ? undefined : { spec: `${connector.packageName}@${version}`, version })
   return (
     <section data-connectors data-connector-detail={connector.id}>
       {renderFactorySlot('plugins.detail.shell', {
@@ -92,11 +94,16 @@ export function ConnectorDetail(props: ConnectorDetailProps): ReactNode {
         statusTag: t('notInstalled'),
         description: t(`${connector.id}.description`),
         notice: state.status === 'error' ? { message: t('loadFailed'), actionLabel: t('retry'), onAction: retry } : undefined,
-        primaryAction: version === undefined ? undefined : {
+        primaryAction: resolvedTarget === undefined ? undefined : {
           label: t('install'),
           ariaLabel: t('installTitle', { name: title }),
           icon: 'install',
-          onClick: () => { install({ spec: `${connector.packageName}@${version}`, title, version }) },
+          onClick: () => { install({ spec: resolvedTarget.spec, title, version: resolvedTarget.version }) },
+        },
+        secondaryAction: openGuide === undefined ? undefined : {
+          label: t('guide.action'),
+          ariaLabel: t('guide.openTitle', { name: title }),
+          onClick: () => { openGuide(connector.id) },
         },
         preview: {
           src: language === 'zh' ? chinesePreview : englishPreview,

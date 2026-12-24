@@ -19,7 +19,7 @@ function translator(dictionary: Record<ConnectorsLocaleKey, string>): ConnectorD
 type DetailState = Pick<ConnectorsState, 'status' | 'connectors'> & Partial<ConnectorsState>
 
 function renderDetail(entryId: string, state: DetailState, version: string | undefined, language = 'en') {
-  const full = (next: DetailState): ConnectorsState => ({ busy: [], failed: null, ...next })
+  const full = (next: DetailState): ConnectorsState => ({ installTargets: {}, busy: [], failed: null, ...next })
   const store = createSnapshotStore<ConnectorsState>(full(state))
   const locale = createSnapshotStore({ active: language })
   const renderSlot = vi.fn((_name: string, owner: CustomServersOwnerProps) => (
@@ -48,6 +48,15 @@ function renderDetail(entryId: string, state: DetailState, version: string | und
             onClick={input.primaryAction.onClick}
           >
             {input.primaryAction.label}
+          </button>
+        )}
+        {input.secondaryAction === undefined ? null : (
+          <button
+            type="button"
+            aria-label={input.secondaryAction.ariaLabel}
+            onClick={input.secondaryAction.onClick}
+          >
+            {input.secondaryAction.label}
           </button>
         )}
         {input.preview === undefined ? null : (
@@ -126,6 +135,27 @@ it('omits Install when no client release version is embedded', () => {
   expect(screen.queryByRole('button')).toBeNull()
   expect(screen.queryByRole('region')).toBeNull()
   expect(screen.getByRole('img', { name: 'Preview of Linear' })).toBeTruthy()
+})
+
+it('uses Host-resolved workspace installTarget when DSH_CLIENT_VERSION is undefined', () => {
+  const { actions } = renderDetail('official:feishu', {
+    status: 'ready',
+    connectors: { '@deepseek-ai/dsh-feishu': 'missing' },
+    installTargets: {
+      '@deepseek-ai/dsh-feishu': {
+        spec: 'link:/repo/packages/connector/feishu',
+        version: '0.3.0-rc.4',
+        source: 'workspace',
+      },
+    },
+  }, undefined)
+  const installButton = screen.getByRole('button', { name: 'Install Feishu' })
+  fireEvent.click(installButton)
+  expect(actions.install).toHaveBeenCalledExactlyOnceWith({
+    spec: 'link:/repo/packages/connector/feishu',
+    title: 'Feishu',
+    version: '0.3.0-rc.4',
+  })
 })
 
 it('reports a failed connector state read with a retry button until the state recovers', () => {

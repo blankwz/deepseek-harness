@@ -3,6 +3,7 @@
  * official bundle the installation offers, before it is installed, from the npm file CDNs at its offered version. Reads
  * keep no state; an image request resolves its bundle and document again.
  */
+import { existsSync } from 'node:fs'
 import semver from 'semver'
 import { resolveBundleDir } from '@deepseek-ai/dsh-app-boot'
 import type { ProfileContext } from '@deepseek-ai/dsh-app-boot'
@@ -44,7 +45,12 @@ function filesOf(bundle: BundleInfo, preferred: readonly string[], options: Bund
     // `listBundles()` reports the version of every bundle whose manifest it read; one without is read as unversioned.
     return localFiles(dir, String(bundle.version))
   }
-  const version = bundle.installTarget?.version
+  const target = bundle.installTarget
+  const version = target?.version
+  if (target?.spec.startsWith('link:')) {
+    const dir = target.spec.slice('link:'.length)
+    return existsSync(dir) ? localFiles(dir, String(version ?? 'local')) : undefined
+  }
   if (version === undefined || semver.valid(version) !== version) return undefined
   const sources = npmFileSourceOrder(options.npmFileSources, preferred)
   return npmFiles(bundle.name, version, sources, { timeoutMs: options.timeoutMs, lifetime: options.lifetime })

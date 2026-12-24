@@ -11,6 +11,8 @@ import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
 import { ConnectorsController } from './connectors-store.ts'
 import { createConnectorsSectionSource } from './connectors-section-source.ts'
 import { ConnectorDetail, SERVER_ENTRY_PREFIX } from './ConnectorDetail.tsx'
+import { ConnectorGuideDialog, type ConnectorGuideDialogFace } from './ConnectorGuideDialog.tsx'
+import type { ConnectorId } from './connectors.ts'
 import { CustomServersController } from './custom-servers-store.ts'
 import { CustomServersFailureToast } from './CustomServersFailureToast.tsx'
 import { CustomServersSection } from './CustomServersSection.tsx'
@@ -47,9 +49,21 @@ export async function mountConnectors(ctx: ClientContext, contribution: TypertRe
     ]
     return () => { for (const dispose of disposers) dispose() }
   }, 'connectors: host invalidations')
-  const face = controller.face(process.env.DSH_CLIENT_VERSION)
+  const guideStore = createSnapshotStore<ConnectorId | null>(null)
+  const openGuide = (id: ConnectorId): void => { guideStore.set(id) }
+  const closeGuide = (): void => { guideStore.set(null) }
+  const guideFace: ConnectorGuideDialogFace = {
+    hooks: { guide: guideStore, connectors: controller.store, locale: ctx.locale },
+    closeGuide,
+    selectGuide: openGuide,
+  }
+  const face = controller.face(process.env.DSH_CLIENT_VERSION, openGuide)
   const t = ctx.locale.bind(NS)
-  const sectionSource = createConnectorsSectionSource(ctx, t, controller)
+  const sectionSource = createConnectorsSectionSource(ctx, t, controller, openGuide)
+
+  ctx.slots.inject('shell.overlay', () => ctx.slots.register({
+    name: 'shell.overlay', id: 'connectors.guide', locale: NS, inject: () => guideFace,
+  }, ConnectorGuideDialog))
 
   ctx.inject(['pluginSections'], (scope) => {
     scope.effect(

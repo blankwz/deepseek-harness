@@ -123,7 +123,7 @@ export function PluginDetailHero({ iconSrc, title, badges, description, actions,
  * @returns the unified detail shell element.
  */
 export function PluginDetailShell(props: FactoryComponentPropsOf<'plugins.detail.shell'>): ReactNode {
-  const { iconSrc, title, statusTag, description, notice, primaryAction, preview, facts, t } = props
+  const { iconSrc, title, statusTag, description, notice, primaryAction, secondaryAction, preview, facts, t } = props
   let primaryActionNode: ReactNode = null
   if (primaryAction !== undefined) {
     primaryActionNode = (
@@ -139,6 +139,26 @@ export function PluginDetailShell(props: FactoryComponentPropsOf<'plugins.detail
       </Button>
     )
   }
+  let secondaryActionNode: ReactNode = null
+  if (secondaryAction !== undefined) {
+    secondaryActionNode = (
+      <Button
+        variant="outline"
+        size="md"
+        className={unified.actionControl}
+        aria-label={secondaryAction.ariaLabel}
+        onClick={secondaryAction.onClick}
+      >
+        {secondaryAction.label}
+      </Button>
+    )
+  }
+  const actionsNode: ReactNode = primaryActionNode === null && secondaryActionNode === null ? null : (
+    <>
+      {primaryActionNode}
+      {secondaryActionNode}
+    </>
+  )
   return (
     <div className={unified.detail}>
       {notice !== undefined && (
@@ -154,7 +174,7 @@ export function PluginDetailShell(props: FactoryComponentPropsOf<'plugins.detail
         title={title}
         badges={statusTag === undefined ? null : <Tag className={css.statusTag}>{statusTag}</Tag>}
         description={description}
-        actions={primaryActionNode}
+        actions={actionsNode}
         preview={preview === undefined ? undefined : { src: preview.src, alt: preview.alt ?? '' }}
         previewKey={preview?.src}
         t={t}
