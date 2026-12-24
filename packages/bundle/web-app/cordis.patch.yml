@@ -416,6 +416,10 @@
     - id: ui-capability-map
       name: '@deepseek-ai/dsh-client-ui-capability-map'
 
+    # Native SQLite Task Board (Kanban + DAG dependencies + Review Gate + Auto-Retry + Task Chaining).
+    - id: ui-task-board
+      name: '@deepseek-ai/dsh-client-ui-task-board'
+
     # Native A2UI v1.0 generative UI: registers render_a2ui tool, catalog prompt, and chat surface renderer.
     - id: ui-a2ui
       name: '@deepseek-ai/dsh-client-ui-a2ui'
@@ -423,6 +427,26 @@
     # Desktop software CLI Harness connector & JSON-driven PPT engine (WPS/Office/Zotero/Adobe).
     - id: desktop-harness
       name: '@deepseek-ai/dsh-desktop-harness'
+
+    # Embedded capability plugins (XState checkpoints, QuickJS WASM sandbox, PWA companion, BI reports, Voice, Email, PR Autopilot, Episodic Memory, OWASP Guardrails).
+    - id: durable-checkpoint
+      name: '@deepseek-ai/dsh-durable-checkpoint'
+    - id: sandbox-wasm
+      name: '@deepseek-ai/dsh-sandbox-wasm'
+    - id: mobile-companion
+      name: '@deepseek-ai/dsh-mobile-companion'
+    - id: report-studio
+      name: '@deepseek-ai/dsh-report-studio'
+    - id: voice-call
+      name: '@deepseek-ai/dsh-voice-call'
+    - id: email-agent
+      name: '@deepseek-ai/dsh-email-agent'
+    - id: pr-autopilot
+      name: '@deepseek-ai/dsh-pr-autopilot'
+    - id: episodic-memory
+      name: '@deepseek-ai/dsh-episodic-memory'
+    - id: guardrails
+      name: '@deepseek-ai/dsh-guardrails'
 
     # Connector account sections on the Plugins page; CLI app plugins and MCP
     # connectors register their accounts with `ctx.connectorAccounts`.
