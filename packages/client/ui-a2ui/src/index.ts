@@ -1,33 +1,38 @@
 /**
  * Host Loader entry for @deepseek-ai/dsh-client-ui-a2ui.
- * Registers the `render_a2ui` tool and A2UI v1.0 catalog prompt section so any
- * DSH Agent can emit declarative interactive UI surfaces rendered natively in chat.
+ * Registers the `render_a2ui` tool (with structural validation and `presentCall` metadata)
+ * and the A2UI v1.0 catalog prompt section.
  */
 
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-system-prompt'
 import { defineTool } from '@deepseek-ai/dsh-tools'
+import { validateA2uiPayload } from './shared/a2ui-engine.ts'
 
 const A2UI_CATALOG_PROMPT = [
   '[A2UI Native Generative UI]',
   'You have access to the `render_a2ui` tool to render native interactive UI cards directly inside the chat.',
-  'Use `render_a2ui` when presenting forms, interactive choices, structured comparisons, approval cards, or action panels.',
+  'Use `render_a2ui` when presenting interactive forms, user preference pickers, structured comparisons, approval cards, or action panels to a human user.',
+  'Do NOT call `render_a2ui` during non-interactive background tasks, automated config scans, or headless subagent runs where no human is directly answering.',
   'Never output raw HTML/JS when `render_a2ui` fits; express UI strictly as declarative A2UI v1.0 JSON data.',
   '',
   'Supported component types (flat adjacency list in `components`, referenced by `id` / `children` / `child`):',
-  '- Layout: `Card` (child/children), `Column` (children, gap), `Row` (children, gap), `List` (children), `Divider`',
-  '- Display: `Text` (text, usageHint: h1|h2|h3|body|caption), `Badge` (text, tone: neutral|info|success|warning|danger),',
-  '  `Table` (columns: string[], rows: string[][])',
-  '- Inputs (bind to `dataModel` via `{"@path":"/field"}`):',
+  '- Layout: `Card` (title, subtitle, child/children), `Column` (children, gap), `Row` (children, gap), `List` (children), `Tabs` (tabs: [{title, child}]), `Divider`',
+  '- Display: `Text` (text, usageHint: h1|h2|h3|body|caption), `Badge` (text, tone: neutral|info|success|warning|danger), `Table` (columns: string[], rows: string[][]), `Image` (url, alt)',
+  '- Inputs (bind to `dataModel` via `{"@path":"/field"}` and set initial values in `dataModel`):',
   '  `TextField` (label, value, placeholder, multiline), `CheckBox` (label, value),',
-  '  `ChoicePicker` (label, options: [{label, value}], value, maxAllowedSelections)',
+  '  `ChoicePicker` (label, options: [{label, value}], value, maxAllowedSelections),',
+  '  `Select` (label, options: [{label, value}], value), `Slider` (label, min, max, step, value), `DateTimeInput` (label, value, enableDate, enableTime)',
   '- Action: `Button` (label or child, variant: primary|secondary|danger, action: string or {name, context})',
   '',
   'When the user clicks a Button, DSH sends a follow-up message starting with `[A2UI Action]` containing the action name',
   'and the latest `dataModel` JSON values so you can continue the workflow.',
 ].join('\n')
 
-/** Register the `render_a2ui` tool and A2UI catalog prompt guidance. */
+/**
+ * Register the `render_a2ui` tool and A2UI catalog prompt guidance.
+ * @param ctx - Host Cordis plugin context.
+ */
 export function apply(ctx: Context): void {
   ctx.inject(['systemPrompt'], (spCtx) => {
     spCtx.effect(() => spCtx.systemPrompt.section({
@@ -72,14 +77,34 @@ export function apply(ctx: Context): void {
         schema: { type: 'string' },
         render: (_args, value) => [{ type: 'text', text: value }],
       },
+      isConcurrencySafe: () => true,
+      presentCall: (args) => {
+        const title = typeof args.title === 'string' && args.title.trim()
+          ? args.title.trim()
+          : args.surfaceId
+        return {
+          card: 'generic',
+          title: `Render A2UI: ${title}`,
+          kind: 'other',
+        }
+      },
       execute(args) {
-        const componentCount = Array.isArray(args.components) ? args.components.length : 0
+        const validation = validateA2uiPayload(args)
+        if (!validation.ok) {
+          return Promise.resolve(JSON.stringify({
+            ok: false,
+            rendered: false,
+            surfaceId: args.surfaceId,
+            error: validation.error,
+          }))
+        }
         return Promise.resolve(JSON.stringify({
           ok: true,
           rendered: true,
-          surfaceId: args.surfaceId,
-          title: args.title ?? '',
-          componentCount,
+          surfaceId: validation.surface.surfaceId,
+          title: validation.surface.title,
+          rootId: validation.surface.rootId,
+          componentCount: validation.surface.components.size,
           hint: 'Surface rendered natively to the user. Wait for any [A2UI Action] follow-up if user interaction is needed.',
         }))
       },

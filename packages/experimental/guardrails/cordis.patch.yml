@@ -1,0 +1,3 @@
+- insert:
+    - id: guardrails
+      name: '@deepseek-ai/dsh-guardrails'

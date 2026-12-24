@@ -6,7 +6,8 @@
     "tsBuildInfoFile": "lib/tsconfig.host.tsbuildinfo"
   },
   "include": [
-    "src/index.ts"
+    "src/index.ts",
+    "src/shared"
   ],
   "references": [
     {

@@ -136,6 +136,7 @@ export function RunnerBody({ sessionId, controller, t }: RunnerBodyProps): React
         cwd,
         config?.platform ?? 'win32',
         mode,
+        t(mode === 'update' ? 'scan.sessionTitleUpdate' : 'scan.sessionTitleScan'),
         mode === 'update' ? config?.document : undefined,
       )
     }
@@ -579,8 +580,8 @@ export function RunnerBody({ sessionId, controller, t }: RunnerBodyProps): React
               </div>
               {(task.workingDir || task.port) && (
                 <div className={css.cardMeta}>
-                  {task.workingDir && <span>dir: {task.workingDir}</span>}
-                  {task.port && <span>port: {task.port}</span>}
+                  {task.workingDir && <span>{t('meta.dir', { dir: task.workingDir })}</span>}
+                  {task.port && <span>{t('meta.port', { port: String(task.port) })}</span>}
                 </div>
               )}
             </div>

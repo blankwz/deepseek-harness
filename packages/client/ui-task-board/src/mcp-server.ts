@@ -4,6 +4,7 @@
  * to list, create, claim, transition, and comment on DSH Task Board items via Bearer Token auth.
  */
 
+import { timingSafeEqual } from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { dispatchActionCardToIm } from './im-outbound.ts'
 import { GLOBAL_PROJECT_ID, type TaskBoardStore } from './store.ts'
@@ -366,7 +367,14 @@ export async function handleTaskBoardMcpRequest(
 
   const authHeader = String(req.headers.authorization ?? '').trim()
   const bearer = authHeader.toLowerCase().startsWith('bearer ') ? authHeader.slice(7).trim() : ''
-  if (!bearer || bearer !== settings.mcpToken) {
+  const expectedToken = settings.mcpToken.trim()
+  const bearerBuf = Buffer.from(bearer, 'utf8')
+  const expectedBuf = Buffer.from(expectedToken, 'utf8')
+  const tokenValid = bearer.length > 0
+    && expectedToken.length > 0
+    && bearerBuf.length === expectedBuf.length
+    && timingSafeEqual(bearerBuf, expectedBuf)
+  if (!tokenValid) {
     sendRpc(res, 401, { jsonrpc: '2.0', id: null, error: { code: -32002, message: 'Unauthorized: invalid or missing Bearer token' } })
     return
   }

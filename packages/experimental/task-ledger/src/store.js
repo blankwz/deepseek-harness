@@ -3,7 +3,7 @@
  * Compatible with mcp-server-box's `.mcp-server-box/tasks/T-NNN.md` layout (auto-detected if present),
  * otherwise stores tasks in `<cwd>/.dsh/tasks/T-NNN.md`.
  */
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 
@@ -97,28 +97,30 @@ export function listTasks(cwd, { status, priority } = {}) {
   for (const name of readdirSync(dir)) {
     if (!/^T-\d+\.md$/i.test(name)) continue
     const filePath = join(dir, name)
+    let raw
     try {
-      const raw = readFileSync(filePath, 'utf8')
-      const { meta } = parseFrontmatter(raw)
-      const id = meta.id || name.replace(/\.md$/i, '')
-      const item = {
-        id,
-        title: meta.title || id,
-        status: VALID_STATUSES.has(meta.status) ? meta.status : 'todo',
-        priority: VALID_PRIORITIES.has(meta.priority) ? meta.priority : 'medium',
-        task_type: VALID_TYPES.has(meta.task_type) ? meta.task_type : 'feature',
-        assignee: meta.assignee || '',
-        created_at: meta.created_at || '',
-        updated_at: meta.updated_at || '',
-        verification_status: meta.verification_status || '',
-        file: filePath,
-      }
-      if (status && status !== 'all' && item.status !== status) continue
-      if (priority && priority !== 'all' && item.priority !== priority) continue
-      items.push(item)
-    } catch {
-      // Skip unreadable task file
+      raw = readFileSync(filePath, 'utf8')
+    } catch (_unreadableTaskFile) {
+      // Skip unreadable or concurrently deleted task file.
+      continue
     }
+    const { meta } = parseFrontmatter(raw)
+    const id = meta.id || name.replace(/\.md$/i, '')
+    const item = {
+      id,
+      title: meta.title || id,
+      status: VALID_STATUSES.has(meta.status) ? meta.status : 'todo',
+      priority: VALID_PRIORITIES.has(meta.priority) ? meta.priority : 'medium',
+      task_type: VALID_TYPES.has(meta.task_type) ? meta.task_type : 'feature',
+      assignee: meta.assignee || '',
+      created_at: meta.created_at || '',
+      updated_at: meta.updated_at || '',
+      verification_status: meta.verification_status || '',
+      file: filePath,
+    }
+    if (status && status !== 'all' && item.status !== status) continue
+    if (priority && priority !== 'all' && item.priority !== priority) continue
+    items.push(item)
   }
   items.sort((a, b) => {
     const pa = PRIORITY_RANK[a.priority] ?? 2
@@ -243,7 +245,9 @@ export function updateTask(
     }
   }
 
-  writeFileSync(existing.file, serializeTask(meta, `${nextBody}\n`), 'utf8')
+  const tmpFile = `${existing.file}.tmp-${process.pid}-${Date.now()}`
+  writeFileSync(tmpFile, serializeTask(meta, `${nextBody}\n`), 'utf8')
+  renameSync(tmpFile, existing.file)
   return getTask(cwd, existing.id)
 }
 
@@ -291,19 +295,21 @@ export function searchArchive(
     .filter(Boolean)
   const results = []
   for (let i = lines.length - 1; i >= 0 && results.length < max; i -= 1) {
+    let rec
     try {
-      const rec = JSON.parse(lines[i])
-      if (sessionId && rec.sessionId !== sessionId) continue
-      if (workspace && !String(rec.workspace || '').toLowerCase().includes(workspace.toLowerCase())) continue
-      if (direction && direction !== 'all' && rec.direction !== direction) continue
-      if (q) {
-        const hay = `${rec.summary || ''}\n${rec.content || ''}\n${rec.taskId || ''}`.toLowerCase()
-        if (!hay.includes(q)) continue
-      }
-      results.push(rec)
-    } catch {
-      // Skip corrupted line
+      rec = JSON.parse(lines[i])
+    } catch (_corruptedJsonlLine) {
+      // Skip malformed JSONL line without aborting archive search.
+      continue
     }
+    if (sessionId && rec.sessionId !== sessionId) continue
+    if (workspace && !String(rec.workspace || '').toLowerCase().includes(workspace.toLowerCase())) continue
+    if (direction && direction !== 'all' && rec.direction !== direction) continue
+    if (q) {
+      const hay = `${rec.summary || ''}\n${rec.content || ''}\n${rec.taskId || ''}`.toLowerCase()
+      if (!hay.includes(q)) continue
+    }
+    results.push(rec)
   }
   return results
 }

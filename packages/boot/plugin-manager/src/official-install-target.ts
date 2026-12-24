@@ -27,15 +27,17 @@ function workspacePackageFilesByName(root: string): ReadonlyMap<string, readonly
   const files = globSync('packages/*/*/package.json', { cwd: root })
   for (const rel of files) {
     const file = join(root, rel)
+    let manifest: WorkspaceManifest
     try {
-      const manifest = manifestAt(file)
-      if (typeof manifest.name !== 'string') continue
-      const list = byName.get(manifest.name)
-      if (list === undefined) byName.set(manifest.name, [file])
-      else list.push(file)
-    } catch {
+      manifest = manifestAt(file)
+    } catch (_unreadableManifest) {
       // Ignore unreadable package manifests during scan.
+      continue
     }
+    if (typeof manifest.name !== 'string') continue
+    const list = byName.get(manifest.name)
+    if (list === undefined) byName.set(manifest.name, [file])
+    else list.push(file)
   }
   // Cache only real multi-package workspaces so small ephemeral test fixtures always reflect immediate disk edits.
   if (files.length >= 20) {

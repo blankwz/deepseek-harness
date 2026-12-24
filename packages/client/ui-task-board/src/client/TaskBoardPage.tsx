@@ -185,40 +185,58 @@ export function TaskBoardPage({
   }, [filterProjectId])
 
   const loadActions = useCallback(async (projectFilterOverride?: string) => {
+    const targetFilter = projectFilterOverride ?? filterProjectId
+    const query = targetFilter && targetFilter !== 'all'
+      ? `?projectId=${encodeURIComponent(targetFilter)}`
+      : ''
+    let res: Response
     try {
-      const targetFilter = projectFilterOverride ?? filterProjectId
-      const query = targetFilter && targetFilter !== 'all'
-        ? `?projectId=${encodeURIComponent(targetFilter)}`
-        : ''
-      const res = await fetch(`/api/task-board/actions${query}`)
-      if (!res.ok) return
-      const data = (await res.json()) as { items?: ActionCardRecord[]; pendingCount?: number }
-      const items = Array.isArray(data.items) ? data.items : []
-      setActionCards(items)
-      setPendingActionCount(
-        typeof data.pendingCount === 'number'
-          ? data.pendingCount
-          : items.filter(c => c.status === 'pending').length,
-      )
+      res = await fetch(`/api/task-board/actions${query}`)
     }
-    catch (_err) {
+    catch (_fetchErr) {
       // Keep previous action cards cleanly on transient poll errors.
+      return
     }
+    if (!res.ok) return
+    let data: { items?: ActionCardRecord[]; pendingCount?: number }
+    try {
+      data = (await res.json()) as { items?: ActionCardRecord[]; pendingCount?: number }
+    }
+    catch (_jsonErr) {
+      // Ignore malformed poll response cleanly.
+      return
+    }
+    const items = Array.isArray(data.items) ? data.items : []
+    setActionCards(items)
+    setPendingActionCount(
+      typeof data.pendingCount === 'number'
+        ? data.pendingCount
+        : items.filter(c => c.status === 'pending').length,
+    )
   }, [filterProjectId])
 
   const loadAssignees = useCallback(async () => {
+    let res: Response
     try {
-      const res = await fetch('/api/task-board/assignees')
-      if (!res.ok) return
-      const data = (await res.json()) as AssigneeCatalog
-      setCatalog({
-        models: Array.isArray(data.models) ? data.models : [],
-        bots: Array.isArray(data.bots) ? data.bots : [],
-      })
+      res = await fetch('/api/task-board/assignees')
     }
-    catch (_err) {
+    catch (_fetchErr) {
       // Keep empty fallback catalog cleanly.
+      return
     }
+    if (!res.ok) return
+    let data: AssigneeCatalog
+    try {
+      data = (await res.json()) as AssigneeCatalog
+    }
+    catch (_jsonErr) {
+      // Keep empty fallback catalog cleanly.
+      return
+    }
+    setCatalog({
+      models: Array.isArray(data.models) ? data.models : [],
+      bots: Array.isArray(data.bots) ? data.bots : [],
+    })
   }, [])
 
   useEffect(() => {
@@ -226,6 +244,7 @@ export function TaskBoardPage({
     void loadActions()
     void loadAssignees()
     const timer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return
       void loadSnapshot()
       void loadActions()
     }, 5000)

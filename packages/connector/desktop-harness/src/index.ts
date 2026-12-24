@@ -113,6 +113,11 @@ async function execHarnessBinary(
 ): Promise<{ stdout: string; stderr: string }> {
   const isWinBatch = process.platform === 'win32' && /\.(cmd|bat)$/iu.test(cliPath)
   if (isWinBatch) {
+    for (const arg of args) {
+      if (/[\r\n\0&|<>^%]/u.test(arg)) {
+        throw new Error('desktop-harness: unsafe metacharacter in Windows batch argument')
+      }
+    }
     const comspec = process.env.ComSpec || 'cmd.exe'
     return execFileAsync(comspec, ['/d', '/c', cliPath, ...args], {
       cwd: options.cwd,
@@ -189,11 +194,13 @@ function formatProbeSummaryMarkdown(report: DesktopHarnessProbeReport): string {
   ]
   for (const target of Object.values(report.targets)) {
     const cliStatus = target.cliPath ? target.cliName : 'none'
-    const appStatus = target.comProgIds.length > 0
-      ? target.comProgIds.join(', ')
-      : target.appDetected
-        ? 'detected'
-        : 'not detected'
+    let appStatus = 'not detected'
+    if (target.comProgIds.length > 0) {
+      appStatus = target.comProgIds.join(', ')
+    }
+    else if (target.appDetected) {
+      appStatus = 'detected'
+    }
     lines.push(`| ${target.id} | ${cliStatus} | ${appStatus} | ${target.ready ? 'yes' : 'no'} | ${target.notes} |`)
   }
   return lines.join('\n')
@@ -260,12 +267,13 @@ export function apply(ctx: Context, config: ResolvedConfig): void {
 
   async function resolveSessionBaseDir(exec: { agent?: unknown; signal?: AbortSignal }): Promise<string> {
     if (workingDirectoryService?.ensure && exec.agent !== undefined) {
+      let dir: string | undefined
       try {
-        const dir = await workingDirectoryService.ensure(exec.agent, exec.signal)
-        if (typeof dir === 'string' && dir.length > 0) return dir
-      } catch {
+        dir = await workingDirectoryService.ensure(exec.agent, exec.signal)
+      } catch (_wdError) {
         // Fall back to process.cwd() if session working directory is unavailable.
       }
+      if (typeof dir === 'string' && dir.length > 0) return dir
     }
     return process.cwd()
   }
@@ -284,7 +292,7 @@ export function apply(ctx: Context, config: ResolvedConfig): void {
 
   const providerName = 'dsh-desktop-harness'
 
-  ctx.skills.registerProvider((control) => {
+  ctx.effect(() => ctx.skills.registerProvider((control) => {
     invalidateSkillCatalog = () => { control.invalidate() }
     return {
       name: providerName,
@@ -401,7 +409,7 @@ export function apply(ctx: Context, config: ResolvedConfig): void {
         }
       },
     }
-  })
+  }), 'desktop-harness: skill provider')
 
   ctx.inject(['systemPrompt'], (spCtx) => {
     spCtx.effect(() => spCtx.systemPrompt.section({
@@ -504,8 +512,8 @@ export function apply(ctx: Context, config: ResolvedConfig): void {
           if (trimmedOut.startsWith('{') || trimmedOut.startsWith('[')) {
             try {
               parsedJson = JSON.parse(trimmedOut)
-            } catch {
-              // Keep raw stdout when output is not valid JSON.
+            } catch (_nonJsonStdout) {
+              // Keep raw stdout when output starts with a brace/bracket but is not valid JSON.
             }
           }
           return JSON.stringify({

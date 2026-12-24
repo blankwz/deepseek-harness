@@ -1,0 +1,3 @@
+- insert:
+    - id: mobile-companion
+      name: '@deepseek-ai/dsh-mobile-companion'

@@ -1,0 +1,26 @@
+{
+  "name": "@deepseek-ai/dsh-voice-call",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Real-time full-duplex voice call agent powered by @openai/agents-realtime",
+  "license": "MIT",
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "dependencies": {
+    "@openai/agents-realtime": "^0.0.17"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "workspace:~",
+    "@deepseek-ai/dsh-tools": "workspace:*"
+  }
+}

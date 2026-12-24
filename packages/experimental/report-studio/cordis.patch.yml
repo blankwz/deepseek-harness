@@ -1,0 +1,3 @@
+- insert:
+    - id: report-studio
+      name: '@deepseek-ai/dsh-report-studio'

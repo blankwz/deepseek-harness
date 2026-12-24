@@ -9,11 +9,12 @@ import {
   mkdirSync,
   readFileSync,
   renameSync,
+  rmSync,
   statSync,
   writeFileSync,
 } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { basename, join, resolve } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-host-webserver'
 import {
@@ -34,11 +35,27 @@ const MAX_READ_BYTES = 1024 * 1024
 const MAX_BODY_BYTES = 512 * 1024
 
 function sendJson(res: ServerResponse, status: number, payload: unknown): void {
+  if (res.writableEnded || res.destroyed) return
   const body = JSON.stringify(payload)
   res.statusCode = status
   res.setHeader('content-type', 'application/json; charset=utf-8')
   res.setHeader('cache-control', 'no-store')
   res.end(body)
+}
+
+function resolveSafeProjectDir(cwdRaw: string): string {
+  const trimmed = cwdRaw.trim()
+  if (!trimmed || trimmed.includes('\0')) {
+    throw new Error('Invalid workspace directory path')
+  }
+  const root = resolve(trimmed)
+  if (dirname(root) === root) {
+    throw new Error(`Refusing to operate on filesystem root directory: ${root}`)
+  }
+  if (existsSync(root) && isSymlink(root)) {
+    throw new Error(`Refusing to operate on symbolic link workspace root: ${root}`)
+  }
+  return root
 }
 
 async function readJsonBody(req: IncomingMessage): Promise<Record<string, unknown> | null> {
@@ -90,7 +107,18 @@ function atomicWriteGuarded(filePath: string, content: string): void {
   }
   const tmpPath = `${filePath}.tmp-${process.pid}-${Date.now()}`
   writeFileSync(tmpPath, content, 'utf8')
-  renameSync(tmpPath, filePath)
+  try {
+    renameSync(tmpPath, filePath)
+  }
+  catch (renameErr) {
+    try {
+      rmSync(tmpPath, { force: true })
+    }
+    catch (_cleanupErr) {
+      // Best-effort temp file cleanup before rethrowing the rename error.
+    }
+    throw renameErr
+  }
 }
 
 function localTimestamp(): string {
@@ -100,7 +128,7 @@ function localTimestamp(): string {
 }
 
 function ensureQuickBashDir(cwd: string): string {
-  const root = resolve(cwd)
+  const root = resolveSafeProjectDir(cwd)
   if (!existsSync(root) || !statSync(root).isDirectory()) {
     throw new Error(`Project directory does not exist: ${root}`)
   }
@@ -114,8 +142,8 @@ function ensureQuickBashDir(cwd: string): string {
     try {
       writeFileSync(gitignorePath, '*\n!.gitignore\n', 'utf8')
     }
-    catch {
-      // Non-fatal
+    catch (_gitignoreWriteErr) {
+      // Read-only or locked .gitignore is non-fatal when .quickbash itself exists.
     }
   }
   return qbDir
@@ -132,13 +160,13 @@ function backupExistingUpdate(qbDir: string): void {
   try {
     atomicWriteGuarded(backupPath, existing)
   }
-  catch {
-    // Backup is best-effort
+  catch (_backupErr) {
+    // Backup creation is best-effort and must not block saving update.json.
   }
 }
 
 function loadProjectRunnerConfig(cwdRaw: string): RunnerConfigPayload {
-  const cwd = resolve(cwdRaw.trim())
+  const cwd = resolveSafeProjectDir(cwdRaw)
   const projectName = basename(cwd) || basenameOf(cwd) || 'project'
   const emptyDoc: QuickBashDocument = {
     schemaVersion: 2,
@@ -244,7 +272,7 @@ function loadProjectRunnerConfig(cwdRaw: string): RunnerConfigPayload {
 }
 
 function saveProjectRunnerConfig(cwdRaw: string, doc: QuickBashDocument): RunnerConfigPayload {
-  const cwd = resolve(cwdRaw.trim())
+  const cwd = resolveSafeProjectDir(cwdRaw)
   const current = loadProjectRunnerConfig(cwd)
   const qbDir = ensureQuickBashDir(cwd)
   backupExistingUpdate(qbDir)
@@ -271,6 +299,10 @@ function saveProjectRunnerConfig(cwdRaw: string, doc: QuickBashDocument): Runner
   return loadProjectRunnerConfig(cwd)
 }
 
+/**
+ * Register Host `/api/runner/*` routes for reading and updating `.quickbash` configs.
+ * @param ctx - Host Cordis plugin context.
+ */
 export function apply(ctx: Context): void {
   ctx.inject(['webServer'], (webCtx) => {
     webCtx.effect(function* () {

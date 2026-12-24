@@ -222,7 +222,7 @@ export class Connectors extends TypertRemoteService {
     ctx.effect(() => () => { this.lifetime.abort() }, 'connectors: server streams')
     ctx.inject(['mcpAccounts', 'configEditor'], (scope) => { this.showAccounts(scope) })
     ctx.inject(['webServer' as never], (scope) => {
-      const webServer = (scope as unknown as { webServer?: HostWebServerLike }).webServer
+      const webServer = (scope as { webServer?: HostWebServerLike }).webServer
       if (webServer === undefined) return
       scope.effect(() => webServer.register({
         kind: 'exact',

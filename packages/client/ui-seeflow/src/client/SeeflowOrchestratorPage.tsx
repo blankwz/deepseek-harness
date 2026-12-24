@@ -102,14 +102,16 @@ export function SeeflowOrchestratorPage({ returnToDsh, useTheme, t }: SeeflowPag
   const [lastError, setLastError] = useState<string | null>(null)
   const [config, setConfig] = useState<BridgeConfig>({
     seeflowUrl: DEFAULT_SEEFLOW_URL,
-    seeflowRepoDir: 'G:\\AICODE\\202611_Seeflow',
+    seeflowRepoDir: '',
     autoStart: true,
     lastGraphId: '',
   })
 
   const [configOpen, setConfigOpen] = useState(false)
+  const configOpenRef = useRef(false)
+  configOpenRef.current = configOpen
   const [draftUrl, setDraftUrl] = useState(DEFAULT_SEEFLOW_URL)
-  const [draftRepoDir, setDraftRepoDir] = useState('G:\\AICODE\\202611_Seeflow')
+  const [draftRepoDir, setDraftRepoDir] = useState('')
   const [draftAutoStart, setDraftAutoStart] = useState(true)
   const [savingConfig, setSavingConfig] = useState(false)
   const [startingAction, setStartingAction] = useState(false)
@@ -131,9 +133,11 @@ export function SeeflowOrchestratorPage({ returnToDsh, useTheme, t }: SeeflowPag
     setSyncedAgent(data.activeAgent ?? null)
     if (data.config) {
       setConfig(data.config)
-      setDraftUrl(data.config.seeflowUrl)
-      setDraftRepoDir(data.config.seeflowRepoDir)
-      setDraftAutoStart(data.config.autoStart)
+      if (!configOpenRef.current) {
+        setDraftUrl(data.config.seeflowUrl)
+        setDraftRepoDir(data.config.seeflowRepoDir)
+        setDraftAutoStart(data.config.autoStart)
+      }
       if (data.config.lastGraphId) {
         setActiveGraphId(prev => prev || data.config.lastGraphId)
       }
@@ -180,19 +184,20 @@ export function SeeflowOrchestratorPage({ returnToDsh, useTheme, t }: SeeflowPag
   }, [applyStatusResponse])
 
   const handleStopSeeflow = useCallback(async () => {
+    let res: Response | null = null
     try {
-      const res = await fetch('/api/seeflow/stop', {
+      res = await fetch('/api/seeflow/stop', {
         method: 'POST',
         credentials: 'same-origin',
       })
-      if (res.ok) {
-        const data = await res.json() as BridgeStatusResponse
-        applyStatusResponse(data)
-        setIframeReady(false)
-      }
     }
-    catch {
-      // ignore stop errors
+    catch (_networkErr) {
+      // Bridge server may already be shutting down when stop is requested.
+    }
+    if (res?.ok) {
+      const data = await res.json() as BridgeStatusResponse
+      applyStatusResponse(data)
+      setIframeReady(false)
     }
   }, [applyStatusResponse])
 
@@ -250,8 +255,23 @@ export function SeeflowOrchestratorPage({ returnToDsh, useTheme, t }: SeeflowPag
     return () => window.clearInterval(timer)
   }, [bridgeStatus, fetchBridgeStatus])
 
+  const expectedOrigin = useMemo(() => {
+    try {
+      return new URL(config.seeflowUrl || DEFAULT_SEEFLOW_URL).origin
+    }
+    catch (_invalidOriginUrl) {
+      return new URL(DEFAULT_SEEFLOW_URL).origin
+    }
+  }, [config.seeflowUrl])
+
   const iframeSrc = useMemo(() => {
-    const url = new URL(config.seeflowUrl || DEFAULT_SEEFLOW_URL)
+    let url: URL
+    try {
+      url = new URL(config.seeflowUrl || DEFAULT_SEEFLOW_URL)
+    }
+    catch (_invalidIframeUrl) {
+      url = new URL(DEFAULT_SEEFLOW_URL)
+    }
     url.searchParams.set('embed', '1')
     url.searchParams.set('host', 'dsh')
     url.searchParams.set('theme', colorScheme === 'dark' ? 'dark' : 'light')
@@ -270,9 +290,9 @@ export function SeeflowOrchestratorPage({ returnToDsh, useTheme, t }: SeeflowPag
         type: 'seeflow:set-theme',
         theme: colorScheme === 'dark' ? 'dark' : 'light',
       },
-      '*',
+      expectedOrigin,
     )
-  }, [colorScheme])
+  }, [colorScheme, expectedOrigin])
 
   const syncAgentToDsh = useCallback(async (rawAgent: unknown) => {
     if (!rawAgent || typeof rawAgent !== 'object') return
@@ -299,23 +319,26 @@ export function SeeflowOrchestratorPage({ returnToDsh, useTheme, t }: SeeflowPag
   }, [applyStatusResponse])
 
   const handleClearSyncedAgent = useCallback(async () => {
+    let res: Response | null = null
     try {
-      const res = await fetch('/api/seeflow/clear-agent', {
+      res = await fetch('/api/seeflow/clear-agent', {
         method: 'POST',
         credentials: 'same-origin',
       })
-      if (res.ok) {
-        const data = await res.json() as BridgeStatusResponse
-        applyStatusResponse(data)
-      }
     }
-    catch {
-      // ignore clear errors
+    catch (_clearErr) {
+      // Transient network errors leave current status intact until the next poll.
+    }
+    if (res?.ok) {
+      const data = await res.json() as BridgeStatusResponse
+      applyStatusResponse(data)
     }
   }, [applyStatusResponse])
 
   useEffect(() => {
     const onMessage = (event: MessageEvent): void => {
+      if (event.source !== iframeRef.current?.contentWindow) return
+      if (event.origin !== expectedOrigin) return
       const data = event.data as Record<string, unknown> | null
       if (!data || data.protocol !== EMBED_PROTOCOL) return
       if (data.type === 'seeflow:close-orchestrator') {
@@ -338,7 +361,7 @@ export function SeeflowOrchestratorPage({ returnToDsh, useTheme, t }: SeeflowPag
     return () => {
       window.removeEventListener('message', onMessage)
     }
-  }, [returnToDsh, syncAgentToDsh])
+  }, [expectedOrigin, returnToDsh, syncAgentToDsh])
 
   const handleSelectGraph = useCallback((nextGraphId: string) => {
     if (!nextGraphId) return
@@ -349,7 +372,7 @@ export function SeeflowOrchestratorPage({ returnToDsh, useTheme, t }: SeeflowPag
         type: 'seeflow:select-graph',
         graphId: nextGraphId,
       },
-      '*',
+      expectedOrigin,
     )
     void fetch('/api/seeflow/config', {
       method: 'POST',
@@ -357,7 +380,7 @@ export function SeeflowOrchestratorPage({ returnToDsh, useTheme, t }: SeeflowPag
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ lastGraphId: nextGraphId }),
     }).catch(() => undefined)
-  }, [])
+  }, [expectedOrigin])
 
   const groupedGraphs = useMemo(() => ({
     mine: graphs.filter(g => g.group === 'mine'),
@@ -365,17 +388,13 @@ export function SeeflowOrchestratorPage({ returnToDsh, useTheme, t }: SeeflowPag
     replica: graphs.filter(g => g.group === 'replica'),
   }), [graphs])
 
-  const statusColor = bridgeStatus === 'connected'
-    ? '#16a34a'
-    : bridgeStatus === 'starting'
-      ? '#d97706'
-      : '#9ca3af'
+  let statusColor = '#9ca3af'
+  if (bridgeStatus === 'connected') statusColor = '#16a34a'
+  else if (bridgeStatus === 'starting') statusColor = '#d97706'
 
-  const statusText = bridgeStatus === 'connected'
-    ? t('statusConnected')
-    : bridgeStatus === 'starting'
-      ? t('statusStarting')
-      : t('statusOffline')
+  let statusText = t('statusOffline')
+  if (bridgeStatus === 'connected') statusText = t('statusConnected')
+  else if (bridgeStatus === 'starting') statusText = t('statusStarting')
 
   return (
     <div
@@ -620,7 +639,12 @@ export function SeeflowOrchestratorPage({ returnToDsh, useTheme, t }: SeeflowPag
             <button
               type="button"
               style={btnStyle}
-              onClick={() => setConfigOpen(false)}
+              onClick={() => {
+                setDraftUrl(config.seeflowUrl)
+                setDraftRepoDir(config.seeflowRepoDir)
+                setDraftAutoStart(config.autoStart)
+                setConfigOpen(false)
+              }}
             >
               {t('cancel')}
             </button>

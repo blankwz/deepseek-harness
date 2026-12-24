@@ -84,7 +84,7 @@ export interface CapabilityNodeDef {
   readonly id: string
   readonly domainId: CapabilityDomainId
   readonly tier: CapabilityTier
-  /** Origin provenance: DSH official vs fork custom vs community third-party vs planned gap. */
+  /** Origin source classification: DSH official vs fork custom vs community third-party vs planned gap. */
   readonly origin: CapabilityOrigin
   readonly titleZh: string
   readonly titleEn: string

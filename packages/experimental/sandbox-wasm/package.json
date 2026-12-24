@@ -1,0 +1,26 @@
+{
+  "name": "@deepseek-ai/dsh-sandbox-wasm",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "In-process QuickJS WASM sandbox for isolated untrusted JavaScript execution in DSH",
+  "license": "MIT",
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "dependencies": {
+    "quickjs-emscripten": "^0.31.0"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "workspace:~",
+    "@deepseek-ai/dsh-tools": "workspace:*"
+  }
+}

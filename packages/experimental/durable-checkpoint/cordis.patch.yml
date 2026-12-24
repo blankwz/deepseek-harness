@@ -1,0 +1,3 @@
+- insert:
+    - id: durable-checkpoint
+      name: '@deepseek-ai/dsh-durable-checkpoint'

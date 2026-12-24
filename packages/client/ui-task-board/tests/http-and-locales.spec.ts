@@ -7,6 +7,10 @@ import { TaskBoardStore } from '../src/store.ts'
 
 const EMOJI_RE = /\p{Extended_Pictographic}/u
 
+function asHttpType<T>(value: unknown): T {
+  return value as T
+}
+
 async function invokeRoute(
   store: TaskBoardStore,
   method: string,
@@ -14,13 +18,13 @@ async function invokeRoute(
   body?: unknown,
 ): Promise<{ status: number; json: Record<string, unknown> }> {
   const payload = body !== undefined ? JSON.stringify(body) : ''
-  const req = Readable.from(payload ? [Buffer.from(payload, 'utf8')] : []) as unknown as IncomingMessage
+  const req = asHttpType<IncomingMessage>(Readable.from(payload ? [Buffer.from(payload, 'utf8')] : []))
   req.method = method
   req.url = url
 
   let statusCode = 200
   let rawBody = ''
-  const res = {
+  const res = asHttpType<ServerResponse>({
     writableEnded: false,
     destroyed: false,
     setHeader() {},
@@ -34,7 +38,7 @@ async function invokeRoute(
     set statusCode(code: number) {
       statusCode = code
     },
-  } as unknown as ServerResponse
+  })
 
   await handleTaskBoardHttpRequest(store, req, res)
   return {

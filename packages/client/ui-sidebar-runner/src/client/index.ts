@@ -48,6 +48,7 @@ export const inject = [
 export function apply(ctx: Context): void {
   const t = ctx.locale.bind(NS)
   const controller = new RunnerController(ctx.sessions, ctx.sidebarRight, ctx.webTerminals)
+  ctx.effect(() => () => { controller.dispose() }, 'ui-sidebar-runner: controller cleanup')
 
   ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'ui-sidebar-runner: locale')
 

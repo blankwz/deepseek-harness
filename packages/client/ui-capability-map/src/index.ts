@@ -62,39 +62,53 @@ function scanLocalRepoPackages(): readonly RepoPackageInfo[] {
     cachedRepoPackages = []
     return cachedRepoPackages
   }
+  let groups: Dirent[] = []
   try {
-    const groups = readdirSync(packagesRoot, { withFileTypes: true })
-    for (const group of groups) {
-      if (!group.isDirectory()) continue
-      const groupDir = join(packagesRoot, group.name)
-      let pkgs: Dirent[]
-      try {
-        pkgs = readdirSync(groupDir, { withFileTypes: true })
-      }
-      catch (_e) {
-        continue
-      }
-      for (const pkg of pkgs) {
-        if (!pkg.isDirectory()) continue
-        const pkgJsonPath = join(groupDir, pkg.name, 'package.json')
-        if (!existsSync(pkgJsonPath)) continue
-        try {
-          const parsed = JSON.parse(readFileSync(pkgJsonPath, 'utf8')) as { name?: string }
-          if (typeof parsed.name === 'string' && parsed.name.trim()) {
-            list.push({
-              name: parsed.name.trim(),
-              path: `packages/${group.name}/${pkg.name}`,
-            })
-          }
-        }
-        catch (_parseErr) {
-          // Ignore malformed package.json files.
-        }
-      }
-    }
+    groups = readdirSync(packagesRoot, { withFileTypes: true })
   }
   catch (_dirErr) {
     // Ignore filesystem scan errors.
+    cachedRepoPackages = list
+    return list
+  }
+  for (const group of groups) {
+    if (!group.isDirectory()) continue
+    const groupDir = join(packagesRoot, group.name)
+    let pkgs: Dirent[]
+    try {
+      pkgs = readdirSync(groupDir, { withFileTypes: true })
+    }
+    catch (_groupErr) {
+      // Skip unreadable package group directory.
+      continue
+    }
+    for (const pkg of pkgs) {
+      if (!pkg.isDirectory()) continue
+      const pkgJsonPath = join(groupDir, pkg.name, 'package.json')
+      if (!existsSync(pkgJsonPath)) continue
+      let rawPkg = ''
+      try {
+        rawPkg = readFileSync(pkgJsonPath, 'utf8')
+      }
+      catch (_readErr) {
+        // Ignore unreadable package.json files.
+        continue
+      }
+      let parsed: { name?: string } | null = null
+      try {
+        parsed = JSON.parse(rawPkg) as { name?: string }
+      }
+      catch (_parseErr) {
+        // Ignore malformed package.json files.
+        continue
+      }
+      if (typeof parsed.name === 'string' && parsed.name.trim()) {
+        list.push({
+          name: parsed.name.trim(),
+          path: `packages/${group.name}/${pkg.name}`,
+        })
+      }
+    }
   }
   cachedRepoPackages = list
   return list
@@ -113,46 +127,59 @@ function scanInstalledProfileBundles(): readonly ProfileBundleEntry[] {
   const map = new Map<string, boolean>()
   const profilesDir = join(homedir(), '.dsh', 'profiles')
   if (!existsSync(profilesDir)) return []
+  let profiles: Dirent[] = []
   try {
-    const profiles = readdirSync(profilesDir, { withFileTypes: true })
-    for (const profile of profiles) {
-      if (!profile.isDirectory()) continue
-      const pkgPath = join(profilesDir, profile.name, 'package.json')
-      if (existsSync(pkgPath)) {
+    profiles = readdirSync(profilesDir, { withFileTypes: true })
+  }
+  catch (_dirErr) {
+    // Ignore inaccessible profiles dir.
+    return []
+  }
+  for (const profile of profiles) {
+    if (!profile.isDirectory()) continue
+    const pkgPath = join(profilesDir, profile.name, 'package.json')
+    if (existsSync(pkgPath)) {
+      let rawPkg = ''
+      try {
+        rawPkg = readFileSync(pkgPath, 'utf8')
+      }
+      catch (_readErr) {
+        // Ignore unreadable profile package.json.
+      }
+      if (rawPkg) {
+        let parsed: { dependencies?: Record<string, string> } | null = null
         try {
-          const parsed = JSON.parse(readFileSync(pkgPath, 'utf8')) as {
-            dependencies?: Record<string, string>
-          }
-          if (parsed.dependencies && typeof parsed.dependencies === 'object') {
-            for (const depName of Object.keys(parsed.dependencies)) {
-              if (!map.has(depName)) map.set(depName, true)
-            }
-          }
+          parsed = JSON.parse(rawPkg) as { dependencies?: Record<string, string> }
         }
         catch (_parseErr) {
           // Ignore malformed profile package.json.
         }
-      }
-      const patchPath = join(profilesDir, profile.name, 'cordis.patch.yml')
-      if (existsSync(patchPath)) {
-        try {
-          const text = readFileSync(patchPath, 'utf8')
-          const blocks = text.split(/\r?\n\s*-\s+/u)
-          for (const block of blocks) {
-            const nameMatch = /name:\s*['"]?([@\w./-]+)['"]?/u.exec(block)
-            if (!nameMatch?.[1] || nameMatch[1] === 'cordis:group') continue
-            const isDisabled = /disabled:\s*true\b/u.test(block)
-            map.set(nameMatch[1], !isDisabled)
+        if (parsed?.dependencies && typeof parsed.dependencies === 'object') {
+          for (const depName of Object.keys(parsed.dependencies)) {
+            if (!map.has(depName)) map.set(depName, true)
           }
-        }
-        catch (_readErr) {
-          // Ignore unreadable patch files.
         }
       }
     }
-  }
-  catch (_dirErr) {
-    // Ignore inaccessible profiles dir.
+    const patchPath = join(profilesDir, profile.name, 'cordis.patch.yml')
+    if (existsSync(patchPath)) {
+      let text = ''
+      try {
+        text = readFileSync(patchPath, 'utf8')
+      }
+      catch (_readErr) {
+        // Ignore unreadable patch files.
+      }
+      if (text) {
+        const blocks = text.split(/\r?\n\s*-\s+/u)
+        for (const block of blocks) {
+          const nameMatch = /name:\s*['"]?([@\w./-]+)['"]?/u.exec(block)
+          if (!nameMatch?.[1] || nameMatch[1] === 'cordis:group') continue
+          const isDisabled = /disabled:\s*true\b/u.test(block)
+          map.set(nameMatch[1], !isDisabled)
+        }
+      }
+    }
   }
   return Array.from(map.entries())
     .map(([name, enabled]) => ({ name, enabled }))
@@ -189,27 +216,28 @@ async function buildSnapshot(ctx: Context): Promise<CapabilityMapSnapshot> {
 
   const presets = ctx.get('agentPresets')
   if (presets) {
+    let groups: Awaited<ReturnType<typeof presets.compositionInventory>> = []
     try {
-      const groups = await presets.compositionInventory()
-      for (const group of groups) {
-        const presetLabel = 'id' in group && typeof group.id === 'string' ? group.id : 'default'
-        for (const row of group.rows) {
-          const fiberActive = row.fiberState === ACTIVE_FIBER_STATE
-          const enabled = row.enabled === true || (row.enabled === 'conditional' && fiberActive)
-          if (fiberActive && enabled) activePresetRowCount += 1
-          runtimePlugins.push({
-            id: row.entryId ?? row.moduleName,
-            moduleName: row.moduleName,
-            source: 'preset',
-            enabled,
-            active: fiberActive || enabled,
-            presetId: presetLabel,
-          })
-        }
-      }
+      groups = await presets.compositionInventory()
     }
     catch (_presetErr) {
       // Preset inventory is optional outside preset-backed web-app mode.
+    }
+    for (const group of groups) {
+      const presetLabel = 'id' in group && typeof group.id === 'string' ? group.id : 'default'
+      for (const row of group.rows) {
+        const fiberActive = row.fiberState === ACTIVE_FIBER_STATE
+        const enabled = row.enabled === true || (row.enabled === 'conditional' && fiberActive)
+        if (fiberActive && enabled) activePresetRowCount += 1
+        runtimePlugins.push({
+          id: row.entryId ?? row.moduleName,
+          moduleName: row.moduleName,
+          source: 'preset',
+          enabled,
+          active: fiberActive || enabled,
+          presetId: presetLabel,
+        })
+      }
     }
   }
 

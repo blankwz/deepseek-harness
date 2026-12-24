@@ -69,16 +69,17 @@ export function ShellFenceLayer({
   const handleRunInTerminal = useCallback(async () => {
     if (!inferred || !inferred.command) return
     setError(null)
+    const deterministicKey = `${sessionId}::fence::${inferred.command}`
     try {
       await controller.runTaskInTerminal(
         sessionId,
         {
-          id: `chat-${Date.now()}`,
+          id: deterministicKey,
           name: inferred.name,
           stage: inferred.stage,
           command: inferred.command,
         },
-        `chat::${Date.now()}`,
+        deterministicKey,
       )
     }
     catch (err) {

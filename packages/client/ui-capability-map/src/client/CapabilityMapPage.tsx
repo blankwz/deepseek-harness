@@ -42,13 +42,15 @@ type MapTab = 'plugins' | 'skills'
 const VIEW_MODE_STORAGE_KEY = 'dsh.capability-map.viewMode'
 
 function loadSavedViewMode(): ViewMode {
+  let raw: string | null = null
   try {
-    const raw = window.localStorage.getItem(VIEW_MODE_STORAGE_KEY)
-    if (raw === 'topo' || raw === 'pcb' || raw === 'grid') return raw
+    raw = window.localStorage.getItem(VIEW_MODE_STORAGE_KEY)
   }
-  catch (_err) {
+  catch (_storageErr) {
     // Ignore storage access errors in restricted environments.
+    return 'topo'
   }
+  if (raw === 'topo' || raw === 'pcb' || raw === 'grid') return raw
   return 'topo'
 }
 

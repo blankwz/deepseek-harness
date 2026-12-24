@@ -174,16 +174,26 @@ function normalizeTaskId(raw: string): string {
   throw new TaskBoardError('TASK_INVALID_ARGUMENT', `Invalid task id "${raw}" (expected T-NNN)`)
 }
 
+function castRows<T>(rows: unknown): T[] {
+  return rows as T[]
+}
+
+function castRow<T>(row: unknown): T {
+  return row as T
+}
+
 function parseTemplate(raw: string | null): NextTaskTemplate | null {
   if (!raw) return null
+  let parsed: NextTaskTemplate | null = null
   try {
-    const parsed = JSON.parse(raw) as NextTaskTemplate
-    if (parsed && typeof parsed === 'object' && typeof parsed.title === 'string' && parsed.title.trim()) {
-      return parsed
-    }
+    parsed = JSON.parse(raw) as NextTaskTemplate
   }
-  catch (_err) {
+  catch (_malformedJson) {
     // Ignore malformed JSON template.
+    return null
+  }
+  if (parsed && typeof parsed === 'object' && typeof parsed.title === 'string' && parsed.title.trim()) {
+    return parsed
   }
   return null
 }
@@ -432,7 +442,7 @@ export class TaskBoardStore {
 
     // Idempotent column migration for existing board.db files
     const projCols = new Set(
-      (this.db.prepare('PRAGMA table_info(projects)').all() as unknown as Array<{ name: string }>).map(c => c.name),
+      castRows<{ name: string }>(this.db.prepare('PRAGMA table_info(projects)').all()).map(c => c.name),
     )
     if (!projCols.has('workspace_id')) {
       this.db.exec('ALTER TABLE projects ADD COLUMN workspace_id TEXT NOT NULL DEFAULT \'\';')
@@ -444,7 +454,7 @@ export class TaskBoardStore {
       this.db.exec('ALTER TABLE projects ADD COLUMN github_repo TEXT NOT NULL DEFAULT \'\';')
     }
     const colNames = new Set(
-      (this.db.prepare('PRAGMA table_info(tasks)').all() as unknown as Array<{ name: string }>).map(c => c.name),
+      castRows<{ name: string }>(this.db.prepare('PRAGMA table_info(tasks)').all()).map(c => c.name),
     )
     if (!colNames.has('assignee_type')) {
       this.db.exec('ALTER TABLE tasks ADD COLUMN assignee_type TEXT NOT NULL DEFAULT \'unassigned\';')
@@ -628,9 +638,9 @@ export class TaskBoardStore {
   }
 
   listProjects(): ProjectRecord[] {
-    const rows = this.db
+    const rows = castRows<ProjectRow>(this.db
       .prepare('SELECT id, name, cwd, workspace_id, git_remote, github_repo, created_at FROM projects ORDER BY created_at ASC')
-      .all() as unknown as ProjectRow[]
+      .all())
     return rows.map(mapProject)
   }
 
@@ -652,7 +662,7 @@ export class TaskBoardStore {
       const exists = this.db.prepare('SELECT 1 FROM tasks WHERE id = ?').get(normalized)
       if (!exists) return normalized
     }
-    const rows = this.db.prepare('SELECT id FROM tasks').all() as unknown as Array<{ id: string }>
+    const rows = castRows<{ id: string }>(this.db.prepare('SELECT id FROM tasks').all())
     let maxNum = 0
     for (const row of rows) {
       const m = /^T-(\d+)$/i.exec(row.id)
@@ -735,7 +745,7 @@ export class TaskBoardStore {
       if (current === taskId) return true
       if (visited.has(current)) continue
       visited.add(current)
-      const rows = stmt.all(current) as unknown as Array<{ depends_on_id: string }>
+      const rows = castRows<{ depends_on_id: string }>(stmt.all(current))
       for (const r of rows) {
         if (!visited.has(r.depends_on_id)) {
           stack.push(r.depends_on_id)
@@ -746,7 +756,7 @@ export class TaskBoardStore {
   }
 
   private getUnresolvedBlockers(taskId: string): string[] {
-    const rows = this.db
+    const rows = castRows<{ depends_on_id: string }>(this.db
       .prepare(
         `SELECT d.depends_on_id
          FROM task_dependencies d
@@ -754,7 +764,7 @@ export class TaskBoardStore {
          WHERE d.task_id = ? AND t.status != 'done'
          ORDER BY d.depends_on_id ASC`,
       )
-      .all(taskId) as unknown as Array<{ depends_on_id: string }>
+      .all(taskId))
     return rows.map(r => r.depends_on_id)
   }
 
@@ -763,9 +773,9 @@ export class TaskBoardStore {
     const statusMap = new Map<string, TaskStatus>(records.map(t => [t.id, t.status]))
     const projectMap = new Map<string, ProjectRecord>(this.listProjects().map(p => [p.id, p]))
 
-    const depRows = this.db
+    const depRows = castRows<DepRow>(this.db
       .prepare('SELECT task_id, depends_on_id FROM task_dependencies')
-      .all() as unknown as DepRow[]
+      .all())
 
     const taskIdSet = new Set(records.map(r => r.id))
     const blockedByMap = new Map<string, string[]>()
@@ -827,16 +837,16 @@ export class TaskBoardStore {
   }
 
   private buildProjectTaskViews(projectId: string): TaskView[] {
-    const rows = this.db
+    const rows = castRows<TaskRow>(this.db
       .prepare('SELECT * FROM tasks WHERE project_id = ?')
-      .all(projectId) as unknown as TaskRow[]
+      .all(projectId))
     return this.buildTaskViewsForRows(rows)
   }
 
   private buildAllTaskViews(): TaskView[] {
-    const rows = this.db
+    const rows = castRows<TaskRow>(this.db
       .prepare('SELECT * FROM tasks')
-      .all() as unknown as TaskRow[]
+      .all())
     return this.buildTaskViewsForRows(rows)
   }
 
@@ -1435,9 +1445,9 @@ export class TaskBoardStore {
 
   listComments(taskId: string): TaskComment[] {
     const row = this.getTaskRowOrThrow(taskId)
-    const rows = this.db
+    const rows = castRows<CommentRow>(this.db
       .prepare('SELECT id, task_id, author_type, author_name, content, created_at FROM task_comments WHERE task_id = ? ORDER BY id ASC')
-      .all(row.id) as unknown as CommentRow[]
+      .all(row.id))
     return rows.map(r => ({
       id: r.id,
       taskId: r.task_id,
@@ -1450,9 +1460,9 @@ export class TaskBoardStore {
 
   listAuditLog(taskId: string): TaskAuditEntry[] {
     const row = this.getTaskRowOrThrow(taskId)
-    const rows = this.db
+    const rows = castRows<AuditRow>(this.db
       .prepare('SELECT id, task_id, actor, action, from_status, to_status, detail_json, created_at FROM task_audit_log WHERE task_id = ? ORDER BY id ASC')
-      .all(row.id) as unknown as AuditRow[]
+      .all(row.id))
     return rows.map(r => ({
       id: r.id,
       taskId: r.task_id,
@@ -1606,7 +1616,7 @@ export class TaskBoardStore {
   // ── Action Cards (《待你处理》 Human Decision Inbox with Atomic First-Win) ──
 
   private allocateActionCardId(): string {
-    const rows = this.db.prepare('SELECT id FROM action_cards').all() as unknown as Array<{ id: string }>
+    const rows = castRows<{ id: string }>(this.db.prepare('SELECT id FROM action_cards').all())
     let maxNum = 0
     for (const r of rows) {
       const m = /^A-(\d+)$/i.exec(r.id)
@@ -1756,9 +1766,9 @@ export class TaskBoardStore {
       params.push(filters.projectId)
     }
     const where = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : ''
-    const rows = this.db
+    const rows = castRows<ActionCardRow>(this.db
       .prepare(`SELECT * FROM action_cards ${where} ORDER BY CASE status WHEN 'pending' THEN 0 ELSE 1 END, updated_at DESC`)
-      .all(...params) as unknown as ActionCardRow[]
+      .all(...params))
     const pMap = new Map(this.listProjects().map(p => [p.id, p]))
     return rows.map(r => this.mapActionCard(r, pMap))
   }
@@ -1774,12 +1784,12 @@ export class TaskBoardStore {
   expireOverdueActionCards(referenceIso?: string): ActionCardRecord[] {
     return this.withTransaction(() => {
       const now = referenceIso?.trim() || nowIso()
-      const overdueRows = this.db
+      const overdueRows = castRows<ActionCardRow>(this.db
         .prepare(
           `SELECT * FROM action_cards
            WHERE status = 'pending' AND expires_at != '' AND expires_at <= ?`,
         )
-        .all(now) as unknown as ActionCardRow[]
+        .all(now))
       if (overdueRows.length === 0) return []
 
       const expiredCards: ActionCardRecord[] = []
@@ -1797,7 +1807,7 @@ export class TaskBoardStore {
             this.insertComment(row.task_id, 'system', 'action-expiry', `[${row.id}] 决策卡已超时过期 (${row.expires_at})。`)
             this.writeAudit(row.task_id, 'system', 'action_card_expired', null, null, { actionId: row.id, expiresAt: row.expires_at })
           }
-          const updatedRow = this.db.prepare('SELECT * FROM action_cards WHERE id = ?').get(row.id) as unknown as ActionCardRow
+          const updatedRow = castRow<ActionCardRow>(this.db.prepare('SELECT * FROM action_cards WHERE id = ?').get(row.id))
           expiredCards.push(this.mapActionCard(updatedRow, pMap))
         }
       }
@@ -2025,7 +2035,7 @@ export class TaskBoardStore {
         params.push(opts.direction)
       }
       params.push(limit)
-      const rows = this.db
+      const rows = castRows<ArchiveRow>(this.db
         .prepare(
           `SELECT a.id, a.session_id, a.workspace, a.direction, a.content, a.created_at
            FROM conversation_archives a
@@ -2034,7 +2044,7 @@ export class TaskBoardStore {
            ORDER BY a.id DESC
            LIMIT ?`,
         )
-        .all(...params) as unknown as ArchiveRow[]
+        .all(...params))
       return rows.map(r => ({
         id: r.id,
         sessionId: r.session_id,
@@ -2057,13 +2067,13 @@ export class TaskBoardStore {
     }
     params.push(limit)
     const where = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : ''
-    const rows = this.db
+    const rows = castRows<ArchiveRow>(this.db
       .prepare(
         `SELECT id, session_id, workspace, direction, content, created_at
          FROM conversation_archives ${where}
          ORDER BY id DESC LIMIT ?`,
       )
-      .all(...params) as unknown as ArchiveRow[]
+      .all(...params))
     return rows.map(r => ({
       id: r.id,
       sessionId: r.session_id,

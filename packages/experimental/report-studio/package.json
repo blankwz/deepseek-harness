@@ -1,0 +1,26 @@
+{
+  "name": "@deepseek-ai/dsh-report-studio",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Interactive HTML decision report and BI table engine powered by @tanstack/react-table",
+  "license": "MIT",
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "dependencies": {
+    "@tanstack/react-table": "^8.21.2"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "workspace:~",
+    "@deepseek-ai/dsh-tools": "workspace:*"
+  }
+}

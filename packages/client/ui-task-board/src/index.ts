@@ -174,75 +174,81 @@ function extractSourceKind(event: Record<string, unknown>): string {
   return typeof src?.kind === 'string' ? src.kind : ''
 }
 
+function readRuntimeService<T>(ctx: Context | undefined, key: string): T | undefined {
+  if (!ctx) return undefined
+  const getter = (ctx as { get?: (k: string) => unknown }).get
+  return typeof getter === 'function' ? (getter.call(ctx, key) as T | undefined) : undefined
+}
+
 export async function collectAssigneeCatalog(ctx?: Context): Promise<AssigneeCatalog> {
   const models: AssigneeOption[] = []
   const bots: AssigneeOption[] = []
   const seenModels = new Set<string>()
   const seenBots = new Set<string>()
 
-  const runtime = ctx as unknown as { get?: (k: string) => unknown } | undefined
-
   // 1. Live DSH LLM providers & models
-  const llm = runtime?.get?.('llm') as
-    | {
-      listProviders?: () => Array<{ id: string; name?: string }>
-      listModels?: (provider: string) => Promise<Array<{ id: string; name?: string; description?: string }>>
-    }
-    | undefined
+  const llm = readRuntimeService<{
+    listProviders?: () => Array<{ id: string; name?: string }>
+    listModels?: (provider: string) => Promise<Array<{ id: string; name?: string; description?: string }>>
+  }>(ctx, 'llm')
 
   if (llm && typeof llm.listProviders === 'function' && typeof llm.listModels === 'function') {
+    let providers: Array<{ id: string; name?: string }> = []
     try {
-      const providers = llm.listProviders() ?? []
-      for (const provider of providers) {
-        try {
-          const list = await llm.listModels(provider.id)
-          for (const m of list ?? []) {
-            const fullId = `${provider.id}/${m.id}`
-            if (seenModels.has(fullId)) continue
-            seenModels.add(fullId)
-            models.push({
-              type: 'model',
-              id: fullId,
-              label: m.name || m.id,
-              provider: provider.name || provider.id,
-              description: m.description,
-            })
-          }
-        }
-        catch (_providerErr) {
-          // Skip unavailable provider catalog cleanly.
-        }
-      }
+      providers = llm.listProviders() ?? []
     }
     catch (_llmErr) {
       // Ignore LLM runtime probe failure.
     }
-  }
-
-  // 2. Live DSH Agent Presets / Bots
-  const presets = runtime?.get?.('agentPresets') as
-    | { list?: () => Promise<Array<{ id: string; name?: string; description?: string; broken?: string }>> }
-    | undefined
-
-  if (presets && typeof presets.list === 'function') {
-    try {
-      const list = await presets.list()
-      for (const p of list ?? []) {
-        if (p.broken) continue
-        const botId = `preset:${p.id}`
-        if (seenBots.has(botId)) continue
-        seenBots.add(botId)
-        bots.push({
-          type: 'bot',
-          id: botId,
-          label: p.name || p.id,
-          description: p.description,
-          badge: 'Preset',
+    for (const provider of providers) {
+      let list: Array<{ id: string; name?: string; description?: string }> = []
+      try {
+        list = (await llm.listModels(provider.id)) ?? []
+      }
+      catch (_providerErr) {
+        // Skip unavailable provider catalog cleanly.
+        continue
+      }
+      for (const m of list) {
+        const fullId = `${provider.id}/${m.id}`
+        if (seenModels.has(fullId)) continue
+        seenModels.add(fullId)
+        models.push({
+          type: 'model',
+          id: fullId,
+          label: m.name || m.id,
+          provider: provider.name || provider.id,
+          description: m.description,
         })
       }
     }
+  }
+
+  // 2. Live DSH Agent Presets / Bots
+  const presets = readRuntimeService<{
+    list?: () => Promise<Array<{ id: string; name?: string; description?: string; broken?: string }>>
+  }>(ctx, 'agentPresets')
+
+  if (presets && typeof presets.list === 'function') {
+    let list: Array<{ id: string; name?: string; description?: string; broken?: string }> = []
+    try {
+      list = (await presets.list()) ?? []
+    }
     catch (_presetErr) {
       // Ignore preset probe failure.
+    }
+    for (const p of list) {
+      if (p.broken) continue
+      const botId = `preset:${p.id}`
+      if (seenBots.has(botId)) continue
+      seenBots.add(botId)
+      bots.push({
+        type: 'bot',
+        id: botId,
+        label: p.name || p.id,
+        description: p.description,
+        badge: 'Preset',
+      })
     }
   }
 
@@ -250,27 +256,34 @@ export async function collectAssigneeCatalog(ctx?: Context): Promise<AssigneeCat
 }
 
 function syncDshWorkspaces(store: TaskBoardStore, ctx?: Context): void {
-  const runtime = ctx as unknown as { get?: (k: string) => unknown } | undefined
-  const reg = runtime?.get?.('workspaceRegistry') as
-    | { list?: () => Array<{ id: string; path: string; title: string }> }
-    | undefined
+  const reg = readRuntimeService<{
+    list?: () => Array<{ id: string; path: string; title: string }>
+  }>(ctx, 'workspaceRegistry')
   if (!reg || typeof reg.list !== 'function') return
+  let list: Array<{ id: string; path: string; title: string }> = []
   try {
-    const list = reg.list()
-    if (Array.isArray(list) && list.length > 0) {
-      const synced = store.syncWorkspaces(list)
-      for (const proj of synced) {
-        if (!proj.gitRemote && proj.cwd && proj.cwd !== '__global__') {
-          const gitInfo = detectProjectGitInfo(proj.cwd)
-          if (gitInfo.gitRemote) {
-            store.updateProjectGitInfo(proj.id, gitInfo.gitRemote, gitInfo.githubRepo)
-          }
-        }
+    list = reg.list() ?? []
+  }
+  catch (_regErr) {
+    // Ignore workspace registry sync error cleanly.
+    return
+  }
+  if (!Array.isArray(list) || list.length === 0) return
+  let synced: ReturnType<TaskBoardStore['syncWorkspaces']> = []
+  try {
+    synced = store.syncWorkspaces(list)
+  }
+  catch (_syncErr) {
+    // Ignore workspace sync DB error cleanly.
+    return
+  }
+  for (const proj of synced) {
+    if (!proj.gitRemote && proj.cwd && proj.cwd !== '__global__') {
+      const gitInfo = detectProjectGitInfo(proj.cwd)
+      if (gitInfo.gitRemote) {
+        store.updateProjectGitInfo(proj.id, gitInfo.gitRemote, gitInfo.githubRepo)
       }
     }
-  }
-  catch (_err) {
-    // Ignore workspace registry sync error cleanly.
   }
 }
 
@@ -525,7 +538,7 @@ export async function handleTaskBoardHttpRequest(
         customNote: parsed.customNote,
         answeredBy: parsed.answeredBy,
       })
-      sendJson(res, 200, buildImCallbackSuccessBody(channel, outcome as unknown as Record<string, unknown>))
+      sendJson(res, 200, buildImCallbackSuccessBody(channel, { ...outcome }))
       return
     }
 
@@ -864,17 +877,18 @@ async function resolveCwd(
   explicitCwd?: string,
 ): Promise<string> {
   if (typeof explicitCwd === 'string' && explicitCwd.trim()) return explicitCwd.trim()
-  const wd = (ctx as unknown as { get?: (k: string) => unknown }).get?.('workingDirectory') as
-    | { ensure?: (agent: unknown, signal?: AbortSignal) => Promise<string | undefined> }
-    | undefined
+  const wd = readRuntimeService<{
+    ensure?: (agent: unknown, signal?: AbortSignal) => Promise<string | undefined>
+  }>(ctx, 'workingDirectory')
   if (wd && exec?.agent && typeof wd.ensure === 'function') {
+    let dir: string | undefined
     try {
-      const dir = await wd.ensure(exec.agent, exec.signal)
-      if (dir) return dir
+      dir = await wd.ensure(exec.agent, exec.signal)
     }
-    catch (_err) {
+    catch (_wdErr) {
       // Fall back to process.cwd().
     }
+    if (dir) return dir
   }
   return process.cwd()
 }
@@ -929,6 +943,11 @@ export function apply(ctx: Context, config: TaskBoardPluginConfig = {}): void {
       if (!text || !rememberKey(`u:${sessionId}:${seq}:${text.slice(0, 64)}`)) return
       try {
         store.appendConversationArchive({ sessionId, workspace, direction: 'user_input', content: text })
+      }
+      catch (_archiveErr) {
+        // Never disrupt session runtime on archive errors.
+      }
+      try {
         store.upsertFromConversationEvent({
           cwd: workspace || process.cwd(),
           sessionId,
@@ -936,8 +955,8 @@ export function apply(ctx: Context, config: TaskBoardPluginConfig = {}): void {
           content: text,
         })
       }
-      catch (_err) {
-        // Never disrupt session runtime on archive/auto-intake errors.
+      catch (_intakeErr) {
+        // Never disrupt session runtime on auto-intake errors.
       }
       return
     }
@@ -947,6 +966,11 @@ export function apply(ctx: Context, config: TaskBoardPluginConfig = {}): void {
       if (!text || !rememberKey(`a:${sessionId}:${seq}:${text.slice(0, 64)}`)) return
       try {
         store.appendConversationArchive({ sessionId, workspace, direction: 'agent_output', content: text })
+      }
+      catch (_archiveErr) {
+        // Never disrupt session runtime on archive errors.
+      }
+      try {
         store.upsertFromConversationEvent({
           cwd: workspace || process.cwd(),
           sessionId,
@@ -954,8 +978,8 @@ export function apply(ctx: Context, config: TaskBoardPluginConfig = {}): void {
           content: text,
         })
       }
-      catch (_err) {
-        // Never disrupt session runtime on archive/auto-intake errors.
+      catch (_intakeErr) {
+        // Never disrupt session runtime on auto-intake errors.
       }
     }
   }) as never)
@@ -1001,9 +1025,8 @@ export function apply(ctx: Context, config: TaskBoardPluginConfig = {}): void {
 
   // 3. Model-facing orchestration tools
   ctx.inject(['tools'], (toolCtx) => {
-    const toolsService = (toolCtx as unknown as {
-      tools: { register: (tool: unknown) => () => void }
-    }).tools
+    const toolsService = readRuntimeService<{ register: (tool: unknown) => () => void }>(toolCtx, 'tools')
+    if (!toolsService) return
 
     const register = (tool: unknown) => {
       toolCtx.effect(() => toolsService.register(tool), 'ui-task-board: register tool')

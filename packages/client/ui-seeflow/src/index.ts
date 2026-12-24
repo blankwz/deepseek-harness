@@ -18,9 +18,11 @@ import type {} from '@deepseek-ai/dsh-system-prompt'
 
 const DEFAULT_SEEFLOW_URL = 'http://127.0.0.1:5173'
 const DEFAULT_REPO_CANDIDATES = [
-  'G:\\AICODE\\202611_Seeflow',
+  ...(process.env.SEEFLOW_REPO_DIR?.trim() ? [resolve(process.env.SEEFLOW_REPO_DIR.trim())] : []),
   resolve(process.cwd(), '..', '202611_Seeflow'),
+  resolve(process.cwd(), '..', 'Seeflow'),
   resolve(process.cwd(), '..', '..', '202611_Seeflow'),
+  resolve(process.cwd(), '..', '..', 'Seeflow'),
 ]
 const MAX_BODY_BYTES = 256 * 1024
 
@@ -101,12 +103,21 @@ function readActiveAgent(): ActiveSeeflowAgent | null {
   }
 }
 
+function removeFileBestEffort(targetPath: string): void {
+  try {
+    rmSync(targetPath, { force: true })
+  }
+  catch (_rmErr) {
+    // Removing an already-absent state file requires no further action.
+  }
+}
+
 function writeActiveAgent(agent: ActiveSeeflowAgent | null, dshPatchYaml?: string | null): void {
   const file = getActiveAgentPath()
   const patchFile = getActivePatchPath()
   if (!agent) {
-    try { rmSync(file, { force: true }) } catch { /* ignore */ }
-    try { rmSync(patchFile, { force: true }) } catch { /* ignore */ }
+    removeFileBestEffort(file)
+    removeFileBestEffort(patchFile)
     return
   }
   mkdirSync(dirname(file), { recursive: true })
@@ -219,8 +230,8 @@ function terminateChild(runtime: BridgeRuntime): void {
     try {
       proc.kill('SIGTERM')
     }
-    catch {
-      // ignore already exited child
+    catch (_killErr) {
+      // Child process has already exited before SIGTERM delivery.
     }
   }
 }
@@ -258,13 +269,16 @@ async function startSeeflowProcess(
 
   let host = '127.0.0.1'
   let port = '5173'
+  let parsedUrl: URL | null = null
   try {
-    const parsed = new URL(config.seeflowUrl)
-    host = parsed.hostname || '127.0.0.1'
-    port = parsed.port || (parsed.protocol === 'https:' ? '443' : '80')
+    parsedUrl = new URL(config.seeflowUrl)
   }
-  catch {
-    // fallback to defaults
+  catch (_invalidUrl) {
+    // Fall back to default localhost host and port when config URL is malformed.
+  }
+  if (parsedUrl) {
+    host = parsedUrl.hostname || '127.0.0.1'
+    port = parsedUrl.port || (parsedUrl.protocol === 'https:' ? '443' : '80')
   }
 
   if (!runtime.child || runtime.child.exitCode !== null) {
@@ -361,6 +375,7 @@ export function apply(ctx: Context): void {
   }
 
   let brokerGen = 0
+  let activeSkillsContext: Context = ctx
 
   const stopSkillBroker = async (): Promise<void> => {
     brokerGen += 1
@@ -371,8 +386,8 @@ export function apply(ctx: Context): void {
       try {
         await prev.stop()
       }
-      catch {
-        // ignore cleanup error
+      catch (_stopErr) {
+        // Broker disposal is best-effort during agent replacement or shutdown.
       }
     }
   }
@@ -398,7 +413,7 @@ export function apply(ctx: Context): void {
         runtime.skillBrokerStatus = { active: false, entryCount: 0, error: 'skill-broker.js missing default export' }
         return
       }
-      const instance = new BrokerCtor(ctx, {
+      const instance = new BrokerCtor(activeSkillsContext, {
         ...brokerCfg,
         'x-seeflow': { node: typeof brokerCfg.node === 'string' ? brokerCfg.node : 'skill-broker', config: brokerCfg },
       })
@@ -423,9 +438,11 @@ export function apply(ctx: Context): void {
     }
   }
 
-  ctx.inject(['skills' as never], () => {
+  ctx.inject(['skills' as never], (skillsCtx) => {
+    activeSkillsContext = skillsCtx
     void syncSkillBroker()
-    ctx.effect(() => () => {
+    skillsCtx.effect(() => () => {
+      activeSkillsContext = ctx
       void stopSkillBroker()
     }, 'ui-seeflow: skill-broker lifecycle')
   })

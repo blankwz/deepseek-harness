@@ -1,0 +1,27 @@
+{
+  "name": "@deepseek-ai/dsh-guardrails",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "OWASP Agentic Guardrails, prompt injection defense, and PII/secret redaction built on @openai/agents",
+  "license": "MIT",
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./engine": "./src/engine.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "dependencies": {
+    "@openai/agents": "^0.0.17"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "workspace:~",
+    "@deepseek-ai/dsh-tools": "workspace:*"
+  }
+}

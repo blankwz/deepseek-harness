@@ -47,6 +47,7 @@ export interface RunningTaskHandle {
 export class RunnerController {
   private readonly listeners = new Set<() => void>()
   private readonly activeScans = new Map<string, ActiveScanInfo>()
+  private readonly scanRefs = new Map<string, { release: () => void }>()
   private readonly runningTasks = new Map<string, RunningTaskHandle>()
   private readonly versions = new Map<string, number>()
 
@@ -67,8 +68,23 @@ export class RunnerController {
 
   private emit(): void {
     for (const listener of this.listeners) {
-      try { listener() } catch { /* ignore */ }
+      try {
+        listener()
+      }
+      catch (_listenerErr) {
+        // Isolate subscriber exceptions so remaining observers still receive updates.
+      }
     }
+  }
+
+  dispose(): void {
+    for (const ref of this.scanRefs.values()) {
+      ref.release()
+    }
+    this.scanRefs.clear()
+    this.activeScans.clear()
+    this.runningTasks.clear()
+    this.listeners.clear()
   }
 
   getCwd(sessionId: SessionId): string | undefined {
@@ -89,6 +105,11 @@ export class RunnerController {
   }
 
   clearActiveScan(cwd: string): void {
+    const prevRef = this.scanRefs.get(cwd)
+    if (prevRef) {
+      this.scanRefs.delete(cwd)
+      prevRef.release()
+    }
     if (this.activeScans.delete(cwd)) {
       this.emit()
     }
@@ -191,8 +212,14 @@ export class RunnerController {
     cwd: string,
     platform: string,
     mode: 'scan' | 'update',
+    sessionTitle: string,
     currentDoc?: QuickBashDocument,
   ): Promise<SessionId> {
+    const prevRef = this.scanRefs.get(cwd)
+    if (prevRef) {
+      this.scanRefs.delete(cwd)
+      prevRef.release()
+    }
     const scanSessionId = await this.sessions.create({ cwd })
     const baseRevision = currentDoc?.revision ?? 0
     this.activeScans.set(cwd, {
@@ -210,17 +237,22 @@ export class RunnerController {
       ? buildUpdatePrompt(cwd, platform, currentDoc)
       : buildScanPrompt(cwd, platform)
 
-    // Retain the session briefly to wait for binding readiness and submit the prompt
+    // Retain the scan session while the scan is active so background execution is never torn down prematurely
     const ref = this.sessions.retain(scanSessionId, { source: 'sidebarRunner', facets: { conversation: true } })
+    this.scanRefs.set(cwd, ref)
     try {
       const binding = await ref.ready
-      const title = mode === 'update' ? '更新 .quickbash 命令' : '扫描项目命令 (.quickbash)'
-      void binding.session.rename(title).catch(() => { /* ignore */ })
+      void binding.session.rename(sessionTitle).catch(() => undefined)
       await binding.session.prompt([{ type: 'text', text: promptText }], 'queue')
     }
-    finally {
-      // Sidebar chat tab retains its own reference once opened; release our temporary handle
-      setTimeout(() => { ref.release() }, 3000)
+    catch (err) {
+      if (this.scanRefs.get(cwd) === ref) {
+        this.scanRefs.delete(cwd)
+        ref.release()
+      }
+      this.activeScans.delete(cwd)
+      this.emit()
+      throw err
     }
 
     return scanSessionId

@@ -1,0 +1,26 @@
+{
+  "name": "@deepseek-ai/dsh-pr-autopilot",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Multi-repo GitHub PR inspection, automated review, and CI-gated merge autopilot built on octokit",
+  "license": "MIT",
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "dependencies": {
+    "octokit": "^4.1.2"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "workspace:~",
+    "@deepseek-ai/dsh-tools": "workspace:*"
+  }
+}

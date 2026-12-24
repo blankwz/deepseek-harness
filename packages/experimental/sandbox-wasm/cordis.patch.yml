@@ -1,0 +1,3 @@
+- insert:
+    - id: sandbox-wasm
+      name: '@deepseek-ai/dsh-sandbox-wasm'

@@ -1,0 +1,3 @@
+- insert:
+    - id: episodic-memory
+      name: '@deepseek-ai/dsh-episodic-memory'

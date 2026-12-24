@@ -8,7 +8,7 @@
  *  2. Automatically observes DSH `session/event` to permanently archive every user requirement
  *     (`user_input`) and assistant final delivery (`agent_output`) into `~/.dsh/task-ledger/conversations.jsonl`.
  */
-import { defineTool } from '../../../core/tools/lib/index.js'
+import { defineTool } from '@deepseek-ai/dsh-tools'
 import {
   appendArchive,
   claimNextTask,
@@ -23,11 +23,10 @@ import {
 export const name = 'task-ledger'
 export const inject = ['tools']
 
-function extractMessageText(message) {
-  if (!message || typeof message !== 'object') return ''
-  if (typeof message.content === 'string') return message.content.trim()
-  if (Array.isArray(message.content)) {
-    return message.content
+function extractContentParts(content) {
+  if (typeof content === 'string') return content.trim()
+  if (Array.isArray(content)) {
+    return content
       .map((part) => {
         if (typeof part === 'string') return part
         if (part && typeof part === 'object' && typeof part.text === 'string') return part.text
@@ -37,26 +36,77 @@ function extractMessageText(message) {
       .join('\n')
       .trim()
   }
-  if (typeof message.text === 'string') return message.text.trim()
   return ''
+}
+
+function extractMessageText(event) {
+  if (!event || typeof event !== 'object') return ''
+  const data = event.data && typeof event.data === 'object' ? event.data : null
+  let nestedMsg = null
+  if (data?.message && typeof data.message === 'object') {
+    nestedMsg = data.message
+  }
+  else if (event.message && typeof event.message === 'object') {
+    nestedMsg = event.message
+  }
+
+  for (const candidate of [nestedMsg, data, event]) {
+    if (!candidate || typeof candidate !== 'object') continue
+    const fromContent = extractContentParts(candidate.content)
+    if (fromContent) return fromContent
+    if (typeof candidate.text === 'string' && candidate.text.trim()) return candidate.text.trim()
+  }
+  return ''
+}
+
+function extractSourceKind(event) {
+  const data = event?.data && typeof event.data === 'object' ? event.data : null
+  return data?.source?.kind ?? data?.message?.source?.kind ?? event?.message?.source?.kind ?? event?.source?.kind ?? ''
 }
 
 async function resolveCwd(ctx, exec, explicitCwd) {
   if (typeof explicitCwd === 'string' && explicitCwd.trim()) return explicitCwd.trim()
-  try {
-    const wd = ctx.get?.('workingDirectory') ?? ctx.workingDirectory
-    if (wd && exec?.agent && typeof wd.ensure === 'function') {
-      const dir = await wd.ensure(exec.agent, exec.signal)
-      if (dir) return dir
+  const wd = ctx.get?.('workingDirectory') ?? ctx.workingDirectory
+  if (wd && exec?.agent && typeof wd.ensure === 'function') {
+    let dir
+    try {
+      dir = await wd.ensure(exec.agent, exec.signal)
+    } catch (_wdUnavailable) {
+      // Fall back to process.cwd() when session workingDirectory cannot resolve.
     }
-  } catch {
-    // Fallback to process.cwd()
+    if (dir) return dir
   }
   return process.cwd()
 }
 
 function textResult(data) {
   return [{ type: 'text', text: typeof data === 'string' ? data : JSON.stringify(data, null, 2) }]
+}
+
+function archiveSessionEvent(session, event, rememberKey, archivePath) {
+  if (!event || typeof event !== 'object') return
+  const sessionId = String(session?.id ?? event.sessionId ?? '')
+  const workspace = String(session?.cwd ?? '')
+  const seq = event.seq ?? event.id ?? ''
+  const evType = String(event.type ?? '')
+  const role = event.data?.message?.role ?? event.message?.role ?? ''
+
+  if (evType === 'user/message' || (evType === 'message' && role === 'user')) {
+    const sourceKind = extractSourceKind(event)
+    if (sourceKind === 'skill-catalog' || sourceKind === 'todo-reminder') return
+    const text = extractMessageText(event)
+    if (!text) return
+    if (!rememberKey(`u:${sessionId}:${seq}:${text.slice(0, 64)}`)) return
+    appendArchive({ sessionId, workspace, direction: 'user_input', content: text }, archivePath)
+    return
+  }
+
+  if (evType === 'assistant/message' || (evType === 'message' && role === 'assistant')) {
+    const text = extractMessageText(event)
+    if (!text) return
+    if (!rememberKey(`a:${sessionId}:${seq}:${text.slice(0, 64)}`)) return
+    appendArchive({ sessionId, workspace, direction: 'agent_output', content: text }, archivePath)
+  }
 }
 
 export function apply(ctx, config = {}) {
@@ -78,33 +128,9 @@ export function apply(ctx, config = {}) {
 
   ctx.on?.('session/event', (session, event) => {
     try {
-      if (!event || typeof event !== 'object') return
-      const sessionId = String(session?.id ?? event.sessionId ?? '')
-      const workspace = String(session?.cwd ?? '')
-      const seq = event.seq ?? event.id ?? ''
-      const evType = String(event.type ?? '')
-
-      // Capture user requirements (original user prompt)
-      if (evType === 'user/message' || (evType === 'message' && event.message?.role === 'user')) {
-        const msg = event.message ?? event
-        if (msg?.source?.kind === 'skill-catalog' || msg?.source?.kind === 'todo-reminder') return
-        const text = extractMessageText(msg)
-        if (!text) return
-        if (!rememberKey(`u:${sessionId}:${seq}:${text.slice(0, 64)}`)) return
-        appendArchive({ sessionId, workspace, direction: 'user_input', content: text }, archivePath)
-        return
-      }
-
-      // Capture assistant final deliverables
-      if (evType === 'assistant/message' || (evType === 'message' && event.message?.role === 'assistant')) {
-        const msg = event.message ?? event
-        const text = extractMessageText(msg)
-        if (!text) return
-        if (!rememberKey(`a:${sessionId}:${seq}:${text.slice(0, 64)}`)) return
-        appendArchive({ sessionId, workspace, direction: 'agent_output', content: text }, archivePath)
-      }
-    } catch {
-      // Never disrupt main session loop
+      archiveSessionEvent(session, event, rememberKey, archivePath)
+    } catch (_archiveErr) {
+      // Never disrupt main session loop if local disk archive write fails.
     }
   })
 
@@ -263,6 +289,13 @@ export function apply(ctx, config = {}) {
   ]
 
   for (const tool of tools) {
-    ctx.tools.register(tool)
+    if (typeof ctx.effect === 'function') {
+      ctx.effect(() => {
+        const dispose = ctx.tools.register(tool)
+        return typeof dispose === 'function' ? dispose : () => {}
+      }, `task-ledger: ${tool.name}`)
+    } else {
+      ctx.tools.register(tool)
+    }
   }
 }

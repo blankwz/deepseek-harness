@@ -581,8 +581,9 @@ export function buildScanPrompt(cwd: string, platform: string): string {
     '',
     '## 执行要求',
     '1. 确保创建目录 .quickbash（若无 .quickbash/.gitignore，一并写入 "*\\n!.gitignore\\n"）。',
-    `2. 将生成的标准 JSON（顶层带 "schemaVersion": 2 与 "revision": 1）直接写入项目内的 ${targetRel}。`,
+    '2. 将生成的标准 JSON（顶层带 "schemaVersion": 2 与 "revision": 1）直接写入项目内的 ' + targetRel + '。',
     '3. 写入完成后，在回复末尾再输出一个完整的 ```json 代码块，方便右侧运行卡片即时校验与刷新。',
+    '4. 本次为后台静默扫描，请勿调用 ask_user_question 或 render_a2ui 询问用户，直接完成读取与写入。',
   ].join('\n')
 }
 
@@ -607,8 +608,9 @@ export function buildUpdatePrompt(cwd: string, platform: string, currentDoc: Qui
     '',
     '## 执行要求',
     `1. 覆盖前先将旧的 ${targetRel} 备份到 ${backupRel}。`,
-    `2. 将更新后的完整 JSON（revision=${nextRevision}）写入 ${targetRel}。`,
+    '2. 将更新后的完整 JSON（revision=' + String(nextRevision) + '）写入 ' + targetRel + '。',
     '3. 写入完成后，简述变更点，并在回复末尾输出完整的 ```json 代码块。',
+    '4. 本次为后台静默更新，请勿调用 ask_user_question 或 render_a2ui 询问用户，直接完成读取与写入。',
     '',
     '## 当前任务基线',
     '```json',

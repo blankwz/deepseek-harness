@@ -5,6 +5,10 @@ import { handleTaskBoardHttpRequest } from '../src/index.ts'
 import { normalizeWebhookPayload, parseGitHubRepoFromRemote } from '../src/integrations.ts'
 import { TaskBoardStore } from '../src/store.ts'
 
+function asHttpType<T>(value: unknown): T {
+  return value as T
+}
+
 async function invokeHttp(
   store: TaskBoardStore,
   method: string,
@@ -13,14 +17,14 @@ async function invokeHttp(
   headers?: Record<string, string>,
 ): Promise<{ status: number; json: Record<string, unknown> }> {
   const payload = body !== undefined ? JSON.stringify(body) : ''
-  const req = Readable.from(payload ? [Buffer.from(payload, 'utf8')] : []) as unknown as IncomingMessage
+  const req = asHttpType<IncomingMessage>(Readable.from(payload ? [Buffer.from(payload, 'utf8')] : []))
   req.method = method
   req.url = url
   req.headers = headers ?? {}
 
   let statusCode = 200
   let rawBody = ''
-  const res = {
+  const res = asHttpType<ServerResponse>({
     writableEnded: false,
     destroyed: false,
     setHeader() {},
@@ -34,7 +38,7 @@ async function invokeHttp(
     set statusCode(code: number) {
       statusCode = code
     },
-  } as unknown as ServerResponse
+  })
 
   await handleTaskBoardHttpRequest(store, req, res)
   return {

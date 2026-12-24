@@ -1,0 +1,23 @@
+{
+  "name": "@deepseek-ai/dsh-mobile-companion",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "PWA mobile companion metadata, LAN access discovery, and remote approval helper for DSH",
+  "license": "MIT",
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "workspace:~",
+    "@deepseek-ai/dsh-tools": "workspace:*"
+  }
+}

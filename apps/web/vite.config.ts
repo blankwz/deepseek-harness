@@ -3,6 +3,7 @@ import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
 import type { Plugin } from 'vite'
+import { VitePWA } from 'vite-plugin-pwa'
 import { clientBuildEnvironmentDefines } from '../../scripts/client-build-environment.ts'
 import { productWebBundleIsolation } from './product-isolation.ts'
 import { katexWoff2Fonts } from './katex-fonts.ts'
@@ -169,6 +170,31 @@ export default defineConfig({
     // fails the build.
     rejectStandaloneServe(), clientDocumentTitle(), brandFontLicense(), katexWoff2Fonts(), rejectShellReact(), emitPreviewPage(),
     productWebBundleIsolation(src('../..'), src('.')),
+    VitePWA({
+      registerType: 'autoUpdate',
+      injectRegister: 'auto',
+      workbox: {
+        navigateFallbackDenylist: [/^\/api\//, /^\/plugins\//],
+        runtimeCaching: [],
+      },
+      manifest: {
+        name: 'DeepSeek Harness',
+        short_name: 'DSH',
+        description: 'DeepSeek Harness local-first AI agent workbench and mobile companion',
+        theme_color: '#0f172a',
+        background_color: '#0f172a',
+        display: 'standalone',
+        start_url: './',
+        icons: [
+          {
+            src: './pwa-icon.svg',
+            sizes: 'any',
+            type: 'image/svg+xml',
+            purpose: 'any maskable',
+          },
+        ],
+      },
+    }),
   ],
   build: {
     // The worker bootstrap holds its page at top-level await; Vite's default

@@ -346,17 +346,26 @@ describe('@deepseek-ai/dsh-desktop-harness', () => {
       const renderTool = ctx.tools.get('desktop_harness_render_ppt')
       expect(typeof renderTool?.presentCall).toBe('function')
       const editPres = renderTool!.presentCall!({ specPath: 'slides.json', outputPath: 'out/deck.pptx' })
-      expect(editPres?.kind).toBe('edit')
-      expect(editPres?.locations).toEqual([{ path: 'out/deck.pptx' }, { path: 'slides.json' }])
+      expect(editPres).toMatchObject({
+        card: 'generic',
+        kind: 'edit',
+        locations: [{ path: 'out/deck.pptx' }, { path: 'slides.json' }],
+      })
 
       const dryPres = renderTool!.presentCall!({ specPath: 'slides.json', outputPath: 'out/deck.pptx', dryRun: true })
-      expect(dryPres?.kind).toBe('read')
+      expect(dryPres).toMatchObject({ card: 'generic', kind: 'read' })
 
       const execTool = ctx.tools.get('desktop_harness_exec')
-      expect(execTool?.presentCall?.({ target: 'wps', args: ['--help'] })?.kind).toBe('execute')
+      expect(execTool?.presentCall?.({ target: 'wps', args: ['--help'] })).toMatchObject({
+        card: 'generic',
+        kind: 'execute',
+      })
 
       const statusTool = ctx.tools.get('desktop_harness_status')
-      expect(statusTool?.presentCall?.({ refresh: true })?.kind).toBe('read')
+      expect(statusTool?.presentCall?.({ refresh: true })).toMatchObject({
+        card: 'generic',
+        kind: 'read',
+      })
     } finally {
       await ctx.fiber.dispose()
     }

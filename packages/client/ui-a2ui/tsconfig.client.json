@@ -6,7 +6,9 @@
     "tsBuildInfoFile": "lib/tsconfig.client.tsbuildinfo"
   },
   "include": [
-    "src/client"
+    "src/client",
+    "src/shared",
+    "src/css-modules.d.ts"
   ],
   "references": [
     {
@@ -16,7 +18,13 @@
       "path": "../../core/session-data"
     },
     {
+      "path": "../../core/tool-registry-ptc"
+    },
+    {
       "path": "../../api/session-controller/tsconfig.client.json"
+    },
+    {
+      "path": "../store"
     },
     {
       "path": "../locale/tsconfig.client.json"

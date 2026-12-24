@@ -87,9 +87,17 @@ try {
   assert.equal(claimRes.claimed, true)
   assert.equal(claimRes.task.id, 'T-001')
 
-  // Simulate DSH session/event archiving
-  ctx.emit('session/event', { id: 's-live', cwd: workDir }, { type: 'user/message', seq: 1, content: '帮我领取下一个任务并执行' })
-  ctx.emit('session/event', { id: 's-live', cwd: workDir }, { type: 'assistant/message', seq: 2, content: '已领取 T-001 并完成清理' })
+  // Simulate DSH session/event archiving (real SessionEvent envelope with event.data)
+  ctx.emit('session/event', { id: 's-live', cwd: workDir }, {
+    type: 'user/message',
+    seq: 1,
+    data: { id: 'm-1', content: [{ type: 'text', text: '帮我领取下一个任务并执行' }], source: { kind: 'user' } },
+  })
+  ctx.emit('session/event', { id: 's-live', cwd: workDir }, {
+    type: 'assistant/message',
+    seq: 2,
+    data: { message: { role: 'assistant', content: [{ type: 'text', text: '已领取 T-001 并完成清理' }] } },
+  })
   const liveHits = searchArchive({ sessionId: 's-live' }, archivePath)
   assert.equal(liveHits.length, 2)
 
