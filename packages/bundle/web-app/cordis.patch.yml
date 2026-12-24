@@ -412,6 +412,10 @@
     - id: ui-seeflow
       name: '@deepseek-ai/dsh-client-ui-seeflow'
 
+    # DSH Capability Map (tech-tree): classifies multi-agent capabilities, live-probes plugins, and jumps to targets.
+    - id: ui-capability-map
+      name: '@deepseek-ai/dsh-client-ui-capability-map'
+
     # Native A2UI v1.0 generative UI: registers render_a2ui tool, catalog prompt, and chat surface renderer.
     - id: ui-a2ui
       name: '@deepseek-ai/dsh-client-ui-a2ui'

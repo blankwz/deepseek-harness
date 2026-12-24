@@ -1,0 +1,1051 @@
+/**
+ * Authoritative Capability Tech-Tree catalog for DSH.
+ *
+ * Taxonomy is distilled from mainstream GitHub 2025-2026 multi-agent control
+ * and orchestration platforms (LangGraph, CrewAI, AutoGen, Dify, Mastra,
+ * OpenHands, Kepler, Orca, Emdash, AstrBot, Manus, Mem0, E2B, LangSmith,
+ * OWASP Agentic Security).
+ *
+ * Constitutional rule (AGENTS.md / SEEFLOW_DSH_VISION.md):
+ * Whenever a new capability or plugin is added to DSH, classify it into one of
+ * the 8 domains below, register or light up its node, mark its origin
+ * ('official' | 'custom' | 'community' | 'planned'), bind its exact plugin
+ * bundle/item matchers and jump target, and keep this catalog synchronized.
+ */
+
+export type CapabilityDomainId =
+  | 'orchestration'
+  | 'execution'
+  | 'ui_interaction'
+  | 'deliverables'
+  | 'channels_bots'
+  | 'tasks_governance'
+  | 'knowledge_skills'
+  | 'observability_security'
+
+export type CapabilityTier = 1 | 2 | 3
+
+export type CapabilityStatus = 'active' | 'disabled' | 'missing'
+
+export type CapabilityOrigin = 'official' | 'custom' | 'community' | 'planned'
+
+export type DisabledReason = 'loader-disabled' | 'preset-disabled' | 'profile-disabled' | 'repo-unmounted'
+
+export type CapabilityJumpTarget =
+  | {
+    readonly kind: 'panel'
+    readonly panelId: string | null
+    readonly labelZh: string
+    readonly labelEn: string
+  }
+  | {
+    readonly kind: 'plugin-bundle'
+    readonly packageName: string
+    readonly labelZh: string
+    readonly labelEn: string
+  }
+  | {
+    readonly kind: 'plugin-item'
+    readonly itemId: string
+    readonly labelZh: string
+    readonly labelEn: string
+  }
+  | {
+    readonly kind: 'plugin-list'
+    readonly labelZh: string
+    readonly labelEn: string
+  }
+  | {
+    readonly kind: 'right-sidebar-tab'
+    readonly tabKind: string
+    readonly labelZh: string
+    readonly labelEn: string
+  }
+  | {
+    readonly kind: 'chat-prompt'
+    readonly promptZh: string
+    readonly promptEn: string
+    readonly labelZh: string
+    readonly labelEn: string
+  }
+
+export interface CapabilityDomainDef {
+  readonly id: CapabilityDomainId
+  readonly order: number
+  readonly nameZh: string
+  readonly nameEn: string
+  readonly subtitleZh: string
+  readonly subtitleEn: string
+  readonly accent: string
+  readonly benchmarkPlatforms: readonly string[]
+}
+
+export interface CapabilityNodeDef {
+  readonly id: string
+  readonly domainId: CapabilityDomainId
+  readonly tier: CapabilityTier
+  /** Origin provenance: DSH official vs fork custom vs community third-party vs planned gap. */
+  readonly origin: CapabilityOrigin
+  readonly titleZh: string
+  readonly titleEn: string
+  readonly summaryZh: string
+  readonly summaryEn: string
+  /** Cordis module names, entry ids, or package name substrings that light up this capability. */
+  readonly pluginMatchers: readonly string[]
+  /** Exact npm bundle name in DSH Plugin Manager (for direct openBundle navigation). */
+  readonly pluginBundleName?: string
+  /** Exact official plugins.item id in DSH Plugin Manager (for direct openItem navigation). */
+  readonly pluginItemId?: string
+  /** Human-readable primary plugin labels shown on the card. */
+  readonly displayPlugins: readonly string[]
+  /** Upstream prerequisite capability node ids within the tech tree. */
+  readonly requires?: readonly string[]
+  /** Benchmark platforms on GitHub providing comparable control-plane capabilities. */
+  readonly benchmarkRefs: readonly string[]
+  /** One-click navigation target inside DSH. */
+  readonly jumpTarget: CapabilityJumpTarget
+}
+
+export interface MatchedPluginRuntime {
+  readonly id: string
+  readonly moduleName: string
+  readonly source: 'loader' | 'preset' | 'profile-bundle'
+  readonly enabled: boolean
+  readonly active: boolean
+  readonly presetId?: string
+}
+
+export interface EvaluatedCapabilityNode extends CapabilityNodeDef {
+  readonly status: CapabilityStatus
+  readonly matchedPlugins: readonly MatchedPluginRuntime[]
+  readonly disabledReason?: DisabledReason
+  readonly repoPackages?: readonly { readonly name: string; readonly path: string }[]
+  readonly autoDiscovered?: boolean
+}
+
+export interface CapabilityMapSnapshot {
+  readonly generatedAt: string
+  readonly domains: readonly CapabilityDomainDef[]
+  readonly nodes: readonly EvaluatedCapabilityNode[]
+  readonly summary: {
+    readonly totalNodes: number
+    readonly activeNodes: number
+    readonly disabledNodes: number
+    readonly missingNodes: number
+    readonly officialNodes: number
+    readonly customNodes: number
+    readonly communityNodes: number
+    readonly activeLoaderCount: number
+    readonly activePresetRowCount: number
+    readonly installedProfileBundles: readonly string[]
+    readonly loadedSkillCount: number
+  }
+}
+
+export const CAPABILITY_DOMAINS: readonly CapabilityDomainDef[] = [
+  {
+    id: 'orchestration',
+    order: 1,
+    nameZh: '编排与多 Agent 协作',
+    nameEn: 'Orchestration & Multi-Agent',
+    subtitleZh: '循环图编排、子 Agent 派生、角色团队、A2A 互联与断点续跑',
+    subtitleEn: 'Graph orchestration, subagent delegation, role teams, A2A, and durable runs',
+    accent: '#2563eb',
+    benchmarkPlatforms: ['LangGraph', 'CrewAI', 'AutoGen', 'Dify', 'Google ADK'],
+  },
+  {
+    id: 'execution',
+    order: 2,
+    nameZh: '电脑操控与环境执行',
+    nameEn: 'Computer Use & Execution',
+    subtitleZh: 'Shell、项目运行器、桌面 Harness、CUA、浏览器与云端 MicroVM 沙箱',
+    subtitleEn: 'Shell, runner, desktop harness, CUA, browser control, and cloud microVMs',
+    accent: '#0891b2',
+    benchmarkPlatforms: ['OpenHands', 'E2B', 'Orca', 'Claude CUA'],
+  },
+  {
+    id: 'ui_interaction',
+    order: 3,
+    nameZh: '交互与生成式 UI',
+    nameEn: 'Generative UI & HITL',
+    subtitleZh: '多栏对话工作台、人机审批、A2UI、语音多模态、LiveShare 与媒体创作',
+    subtitleEn: 'Dock workspace, HITL approvals, A2UI surfaces, voice, LiveShare, and media',
+    accent: '#7c3aed',
+    benchmarkPlatforms: ['A2UI', 'CopilotKit', 'LobeChat', 'Vercel AI SDK'],
+  },
+  {
+    id: 'deliverables',
+    order: 4,
+    nameZh: '文档与产物输出',
+    nameEn: 'Deliverables & Office Output',
+    subtitleZh: 'PPT 双引擎、Word/Excel/PDF、HTML BI 报告与一键应用部署',
+    subtitleEn: 'Dual-engine PPT, Word/Excel/PDF, interactive HTML reports, and deployment',
+    accent: '#d97706',
+    benchmarkPlatforms: ['Manus', 'Genspark', 'Office Agent', 'Vercel v0'],
+  },
+  {
+    id: 'channels_bots',
+    order: 5,
+    nameZh: 'Bot 与外部通道',
+    nameEn: 'Bots & External Channels',
+    subtitleZh: 'DSH-Bot、飞书/钉钉/企微、Webhook、语音电话与邮件代理',
+    subtitleEn: 'DSH-Bot, IM connectors, webhooks, voice call agents, and email automation',
+    accent: '#059669',
+    benchmarkPlatforms: ['AstrBot', 'Coze', 'Lindy', 'LiveKit Agents'],
+  },
+  {
+    id: 'tasks_governance',
+    order: 6,
+    nameZh: '任务管理与项目治理',
+    nameEn: 'Task & Project Governance',
+    subtitleZh: 'Plan/Goal、定时 Schedule、Task Ledger、后台 Jobs 与多仓 PR 流水线',
+    subtitleEn: 'Plan/Goal, scheduled runs, Task Ledger, Jobs, and multi-repo PR autopilot',
+    accent: '#db2777',
+    benchmarkPlatforms: ['Temporal', 'Kepler', 'Emdash', 'Devin'],
+  },
+  {
+    id: 'knowledge_skills',
+    order: 7,
+    nameZh: '知识、记忆与技能生态',
+    nameEn: 'Knowledge, Memory & Skills',
+    subtitleZh: 'MCP 集群、Skills 体系、联网搜索、企业向量 RAG 与情景记忆层',
+    subtitleEn: 'MCP fleet, Skills registry, web search, vector RAG, and episodic memory',
+    accent: '#4f46e5',
+    benchmarkPlatforms: ['MCP', 'Mem0', 'Letta', 'Dify RAG'],
+  },
+  {
+    id: 'observability_security',
+    order: 8,
+    nameZh: '安全沙箱与可观测性',
+    nameEn: 'Security & Observability',
+    subtitleZh: '权限沙箱、轨迹计量、插件管理、OTel、预算熔断与 OWASP 护栏',
+    subtitleEn: 'Sandbox, trajectories, plugin manager, OTel, budget caps, and guardrails',
+    accent: '#475569',
+    benchmarkPlatforms: ['LangSmith', 'Langfuse', 'Overcut', 'OWASP Agentic'],
+  },
+]
+
+export const CAPABILITY_CATALOG: readonly CapabilityNodeDef[] = [
+  // ── 1. Orchestration & Multi-Agent ────────────────────────────────────────
+  {
+    id: 'orch-agent-loop',
+    domainId: 'orchestration',
+    tier: 1,
+    origin: 'official',
+    titleZh: '核心 Agent Loop 与 Preset 预设',
+    titleEn: 'Core Agent Loop & Presets',
+    summaryZh: 'DSH 官方 Cordis 微内核可插拔 Agent 循环与多套 Preset 组合。',
+    summaryEn: 'Official Cordis agent loop with composable preset profiles.',
+    pluginMatchers: ['@deepseek-ai/dsh-agent-preset-registry', '@deepseek-ai/dsh-agent-loop', 'agent-preset-registry'],
+    pluginItemId: 'agent-loop',
+    displayPlugins: ['@deepseek-ai/dsh-agent-preset-registry', '@deepseek-ai/dsh-client-ui-settings-agent-loop'],
+    benchmarkRefs: ['LangGraph', 'Claude Agent SDK'],
+    jumpTarget: { kind: 'plugin-item', itemId: 'agent-loop', labelZh: '打开 Agent Loop 配置', labelEn: 'Open Agent Loop' },
+  },
+  {
+    id: 'orch-subagent',
+    domainId: 'orchestration',
+    tier: 2,
+    origin: 'official',
+    titleZh: '子 Agent 派生与分叉',
+    titleEn: 'Subagent Spawn & Fork',
+    summaryZh: '支持主 Agent 按需派生独立子会话（spawn）或分叉上下文（fork）并行研究。',
+    summaryEn: 'Delegate parallel tasks via isolated spawn or context-preserving fork subagents.',
+    pluginMatchers: ['@deepseek-ai/dsh-tool-subagent', '@deepseek-ai/dsh-client-ui-subagent', 'ui-subagent'],
+    pluginItemId: 'subagent',
+    displayPlugins: ['@deepseek-ai/dsh-tool-subagent', '@deepseek-ai/dsh-client-ui-settings-subagent'],
+    requires: ['orch-agent-loop'],
+    benchmarkRefs: ['LangGraph', 'Mastra'],
+    jumpTarget: { kind: 'plugin-item', itemId: 'subagent', labelZh: '打开子智能体配置', labelEn: 'Open Subagent Config' },
+  },
+  {
+    id: 'orch-agent-team',
+    domainId: 'orchestration',
+    tier: 2,
+    origin: 'official',
+    titleZh: '多角色 Agent Team 协同',
+    titleEn: 'Role-Based Agent Team',
+    summaryZh: '多角色 Agent 分工协作视图与团队上下文协调。',
+    summaryEn: 'Role-based agent team collaboration UI and coordination layer.',
+    pluginMatchers: ['@deepseek-ai/dsh-client-ui-agent-team', '@deepseek-ai/dsh-agent-team', 'ui-agent-team'],
+    displayPlugins: ['@deepseek-ai/dsh-client-ui-agent-team', '@deepseek-ai/dsh-agent-team'],
+    requires: ['orch-subagent'],
+    benchmarkRefs: ['CrewAI', 'AutoGen'],
+    jumpTarget: { kind: 'plugin-item', itemId: 'subagent', labelZh: '打开协同与子代理配置', labelEn: 'Open Subagent Config' },
+  },
+  {
+    id: 'orch-seeflow',
+    domainId: 'orchestration',
+    tier: 3,
+    origin: 'custom',
+    titleZh: 'Seeflow 可视化编排器',
+    titleEn: 'Seeflow Visual Orchestrator',
+    summaryZh: '自研可视化画布编排 Agent 拓扑，支持双向同步激活 Agent 与实时启停桥接。',
+    summaryEn: 'Custom visual graph canvas with live DSH bridge, auto-start, and active agent sync.',
+    pluginMatchers: ['@deepseek-ai/dsh-client-ui-seeflow', 'ui-seeflow'],
+    displayPlugins: ['@deepseek-ai/dsh-client-ui-seeflow'],
+    requires: ['orch-subagent'],
+    benchmarkRefs: ['Dify', 'AutoGen Studio', 'LangGraph Studio'],
+    jumpTarget: { kind: 'panel', panelId: 'seeflow', labelZh: '打开 Seeflow 编排', labelEn: 'Open Seeflow' },
+  },
+  {
+    id: 'orch-multi-cli-fleet',
+    domainId: 'orchestration',
+    tier: 3,
+    origin: 'official',
+    titleZh: '多 CLI 舰队 (Claude Code / Codex)',
+    titleEn: 'Multi-CLI Fleet (Claude Code / Codex)',
+    summaryZh: 'DSH 官方按需扩展：统一调度 Claude Code / Codex 子代理并在 Worktree 并行开发。',
+    summaryEn: 'Official on-demand bundles to orchestrate Claude Code and Codex subagents.',
+    pluginMatchers: ['@deepseek-ai/dsh-subagent-claude-code', '@deepseek-ai/dsh-subagent-codex', '@deepseek-ai/dsh-experimental-tool-worktree'],
+    pluginBundleName: '@deepseek-ai/dsh-subagent-claude-code',
+    displayPlugins: ['@deepseek-ai/dsh-subagent-claude-code', '@deepseek-ai/dsh-subagent-codex'],
+    requires: ['orch-agent-team'],
+    benchmarkRefs: ['Orca', 'OpenHands ACP', 'Kepler'],
+    jumpTarget: { kind: 'plugin-bundle', packageName: '@deepseek-ai/dsh-subagent-claude-code', labelZh: '打开 Claude Code 插件页', labelEn: 'Open Bundle' },
+  },
+  {
+    id: 'orch-a2a-protocol',
+    domainId: 'orchestration',
+    tier: 3,
+    origin: 'planned',
+    titleZh: 'A2A 跨平台 Agent 互联协议',
+    titleEn: 'A2A Cross-Platform Agent Protocol',
+    summaryZh: '支持标准 Agent-to-Agent (A2A) 发现与跨系统远程 Agent 委托协作（行业新兴标准）。',
+    summaryEn: 'Standard Agent-to-Agent (A2A) discovery and remote cross-framework delegation.',
+    pluginMatchers: ['@deepseek-ai/dsh-a2a', 'dsh-a2a-bridge'],
+    displayPlugins: ['(能力缺失 · 待建设)'],
+    requires: ['orch-seeflow'],
+    benchmarkRefs: ['Google ADK A2A', 'CrewAI A2A'],
+    jumpTarget: { kind: 'plugin-list', labelZh: '发起建设 A2A 插件', labelEn: 'Build A2A Plugin' },
+  },
+  {
+    id: 'orch-durable-checkpoint',
+    domainId: 'orchestration',
+    tier: 3,
+    origin: 'planned',
+    titleZh: '持久化断点续跑与时间旅行调试',
+    titleEn: 'Durable Checkpoints & Time-Travel',
+    summaryZh: '支持跨重启/跨天审批挂起恢复、任意历史节点状态回滚重放（Time-Travel Debugging）。',
+    summaryEn: 'Crash-resilient execution checkpoints with multi-day pause/resume and state replay.',
+    pluginMatchers: ['@deepseek-ai/dsh-durable-workflow', 'dsh-time-travel'],
+    displayPlugins: ['(能力缺失 · 待建设)'],
+    requires: ['orch-agent-loop'],
+    benchmarkRefs: ['LangGraph Checkpoints', 'Temporal', 'Pydantic AI'],
+    jumpTarget: { kind: 'plugin-list', labelZh: '发起建设断点引擎', labelEn: 'Build Durable Engine' },
+  },
+
+  // ── 2. Computer Use & Execution ───────────────────────────────────────────
+  {
+    id: 'exec-shell-fs',
+    domainId: 'execution',
+    tier: 1,
+    origin: 'official',
+    titleZh: 'Shell 命令行与文件系统',
+    titleEn: 'Shell & Workspace Filesystem',
+    summaryZh: '内置 PowerShell / Bash 执行、文件读写、Ripgrep 全文搜索与工作区文件树。',
+    summaryEn: 'Native PowerShell/Bash execution, file editing, search, and workspace file tree.',
+    pluginMatchers: ['@deepseek-ai/dsh-tool-pwsh', '@deepseek-ai/dsh-tool-bash', '@deepseek-ai/dsh-tool-fs', '@deepseek-ai/dsh-client-ui-sidebar-files'],
+    pluginItemId: 'shell',
+    displayPlugins: ['@deepseek-ai/dsh-tool-pwsh', '@deepseek-ai/dsh-client-ui-settings-shell'],
+    benchmarkRefs: ['OpenHands', 'Claude Code'],
+    jumpTarget: { kind: 'plugin-item', itemId: 'shell', labelZh: '打开 Shell 配置', labelEn: 'Open Shell Config' },
+  },
+  {
+    id: 'exec-terminal-runner',
+    domainId: 'execution',
+    tier: 2,
+    origin: 'custom',
+    titleZh: '内置终端与项目快捷运行器',
+    titleEn: 'Integrated Terminal & Project Runner',
+    summaryZh: '自研兼容 QuickBash 的右侧栏项目运行面板、AI 扫描配置与聊天代码块一键运行。',
+    summaryEn: 'Custom QuickBash-compatible right-sidebar runner, AI scanner, and terminal.',
+    pluginMatchers: ['@deepseek-ai/dsh-client-ui-sidebar-runner', '@deepseek-ai/dsh-client-ui-sidebar-terminal', 'ui-sidebar-runner'],
+    displayPlugins: ['@deepseek-ai/dsh-client-ui-sidebar-runner', '@deepseek-ai/dsh-client-ui-sidebar-terminal'],
+    requires: ['exec-shell-fs'],
+    benchmarkRefs: ['Emdash', 'Cursor'],
+    jumpTarget: { kind: 'right-sidebar-tab', tabKind: 'runner', labelZh: '打开右侧项目运行栏', labelEn: 'Open Runner Tab' },
+  },
+  {
+    id: 'exec-desktop-harness',
+    domainId: 'execution',
+    tier: 2,
+    origin: 'custom',
+    titleZh: '桌面软件 CLI Harness 操控',
+    titleEn: 'Desktop Software CLI Harness',
+    summaryZh: '自研探测并直连本机 WPS / Office COM / CLI-Anything 桌面软件，无感三层路由操控。',
+    summaryEn: 'Custom local WPS, Office COM, and CLI-Anything harness connector with 3-tier routing.',
+    pluginMatchers: ['@deepseek-ai/dsh-desktop-harness', 'desktop-harness'],
+    displayPlugins: ['@deepseek-ai/dsh-desktop-harness'],
+    requires: ['exec-shell-fs'],
+    benchmarkRefs: ['CLI-Anything', 'OpenHands'],
+    jumpTarget: {
+      kind: 'chat-prompt',
+      promptZh: '请调用 desktop_harness_status 检查当前本机可用的桌面软件与 CLI Harness 引擎。',
+      promptEn: 'Call desktop_harness_status to inspect available local desktop software harnesses.',
+      labelZh: '检测本机桌面引擎',
+      labelEn: 'Probe Desktop Harness',
+    },
+  },
+  {
+    id: 'exec-computer-use',
+    domainId: 'execution',
+    tier: 3,
+    origin: 'official',
+    titleZh: '视觉电脑操控 (CUA)',
+    titleEn: 'Visual Computer Use (CUA)',
+    summaryZh: 'DSH 官方屏幕帧捕获与系统级键鼠驱动，直接操控任意桌面窗口与 GUI 应用。',
+    summaryEn: 'Official screen frame forwarding with OS-level mouse and keyboard GUI automation.',
+    pluginMatchers: ['@deepseek-ai/dsh-computer-use', '@deepseek-ai/dsh-cua', '@deepseek-ai/dsh-cua-windows'],
+    displayPlugins: ['@deepseek-ai/dsh-computer-use', '@deepseek-ai/dsh-cua', '@deepseek-ai/dsh-cua-windows'],
+    requires: ['exec-desktop-harness'],
+    benchmarkRefs: ['Claude Computer Use', 'OpenAI CUA', 'Orca'],
+    jumpTarget: { kind: 'plugin-list', labelZh: '查看插件管理', labelEn: 'Open Plugins' },
+  },
+  {
+    id: 'exec-browser-use',
+    domainId: 'execution',
+    tier: 3,
+    origin: 'official',
+    titleZh: '自主浏览器操控',
+    titleEn: 'Autonomous Browser Use',
+    summaryZh: 'DSH 官方 Playwright / Chrome DevTools / Stagehand 网页自动化操作引擎。',
+    summaryEn: 'Official web automation via Playwright, Chrome DevTools MCP, or Stagehand.',
+    pluginMatchers: ['@deepseek-ai/dsh-browser-use', '@deepseek-ai/dsh-experimental-browser-use-playwright-mcp', '@deepseek-ai/dsh-client-ui-sidebar-browser'],
+    displayPlugins: ['@deepseek-ai/dsh-browser-use', '@deepseek-ai/dsh-experimental-browser-use-playwright-mcp'],
+    requires: ['exec-shell-fs'],
+    benchmarkRefs: ['Browser Use', 'OpenHands', 'Manus'],
+    jumpTarget: { kind: 'plugin-list', labelZh: '查看插件管理', labelEn: 'Open Plugins' },
+  },
+  {
+    id: 'exec-cloud-microvm',
+    domainId: 'execution',
+    tier: 3,
+    origin: 'planned',
+    titleZh: '云端隔离微虚拟机沙箱 (MicroVM)',
+    titleEn: 'Cloud Firecracker MicroVM Sandbox',
+    summaryZh: '在云端瞬时拉起完全隔离的 Firecracker/Docker 沙箱执行不可信代码与快照回滚。',
+    summaryEn: 'Ephemeral cloud microVM sandboxes with filesystem snapshots for untrusted code.',
+    pluginMatchers: ['@deepseek-ai/dsh-sandbox-e2b', 'dsh-sandbox-docker', 'dsh-cloud-sandbox'],
+    displayPlugins: ['(能力缺失 · 待建设)'],
+    requires: ['exec-shell-fs'],
+    benchmarkRefs: ['E2B', 'Daytona', 'Modal', 'Cloudflare Sandbox'],
+    jumpTarget: { kind: 'plugin-list', labelZh: '发起建设云沙箱', labelEn: 'Build Cloud Sandbox' },
+  },
+  {
+    id: 'exec-mobile-companion',
+    domainId: 'execution',
+    tier: 3,
+    origin: 'planned',
+    titleZh: '移动端远程伴侣与审批控制',
+    titleEn: 'Mobile Companion & Remote Control',
+    summaryZh: '通过手机端实时查看 Agent 运行进度、远程审批高危操作与语音下发指令。',
+    summaryEn: 'Mobile companion for live agent monitoring, remote HITL approvals, and voice dispatch.',
+    pluginMatchers: ['@deepseek-ai/dsh-mobile-companion', 'dsh-mobile-bridge'],
+    displayPlugins: ['(能力缺失 · 待建设)'],
+    requires: ['exec-terminal-runner'],
+    benchmarkRefs: ['Orca Mobile', 'Happy Coder'],
+    jumpTarget: { kind: 'plugin-list', labelZh: '发起建设移动伴侣', labelEn: 'Build Mobile Companion' },
+  },
+
+  // ── 3. Generative UI & HITL ───────────────────────────────────────────────
+  {
+    id: 'ui-rich-chat',
+    domainId: 'ui_interaction',
+    tier: 1,
+    origin: 'official',
+    titleZh: '原生对话工作台与 Dock 布局',
+    titleEn: 'Native Chat & Dock Workspace',
+    summaryZh: '支持多会话切换、引用回复、命令面板与可拖拽分栏的右侧 Dock 停靠系统。',
+    summaryEn: 'Multi-session chat workspace with quotes, slash commands, and right dock panes.',
+    pluginMatchers: ['@deepseek-ai/dsh-client-ui-chat', '@deepseek-ai/dsh-client-ui-dockkit', 'ui-chat'],
+    displayPlugins: ['@deepseek-ai/dsh-client-ui-chat', '@deepseek-ai/dsh-client-ui-dockkit'],
+    benchmarkRefs: ['LobeChat', 'LibreChat'],
+    jumpTarget: { kind: 'panel', panelId: null, labelZh: '回到对话工作台', labelEn: 'Open Chat' },
+  },
+  {
+    id: 'ui-hitl',
+    domainId: 'ui_interaction',
+    tier: 2,
+    origin: 'official',
+    titleZh: '人机审批与结构化提问 (HITL)',
+    titleEn: 'Human-in-the-Loop Approvals',
+    summaryZh: '高危工具执行前弹窗确认，以及支持表单选项的结构化用户追问卡片。',
+    summaryEn: 'Interactive execution approval gates and structured multi-choice user questions.',
+    pluginMatchers: ['@deepseek-ai/dsh-client-ui-approval', '@deepseek-ai/dsh-client-ui-user-questions', 'ui-approval'],
+    displayPlugins: ['@deepseek-ai/dsh-client-ui-approval', '@deepseek-ai/dsh-client-ui-user-questions'],
+    requires: ['ui-rich-chat'],
+    benchmarkRefs: ['LangGraph HITL', 'Overcut'],
+    jumpTarget: { kind: 'panel', panelId: null, labelZh: '进入对话工作台', labelEn: 'Open Chat' },
+  },
+  {
+    id: 'ui-a2ui',
+    domainId: 'ui_interaction',
+    tier: 2,
+    origin: 'custom',
+    titleZh: 'A2UI v1.0 原生生成式界面',
+    titleEn: 'A2UI v1.0 Generative UI',
+    summaryZh: '自研插件：模型通过 render_a2ui 动态渲染交互式表单、看板与控件，支持双向绑定。',
+    summaryEn: 'Custom plugin for dynamic interactive UI surfaces via render_a2ui.',
+    pluginMatchers: ['@deepseek-ai/dsh-client-ui-a2ui', 'ui-a2ui'],
+    displayPlugins: ['@deepseek-ai/dsh-client-ui-a2ui'],
+    requires: ['ui-rich-chat'],
+    benchmarkRefs: ['A2UI', 'CopilotKit', 'Vercel AI SDK'],
+    jumpTarget: {
+      kind: 'chat-prompt',
+      promptZh: '请使用 render_a2ui 渲染一个精美的交互式示例卡片，展示当前工作状态。',
+      promptEn: 'Use render_a2ui to render a sample interactive card.',
+      labelZh: '在对话中体验 A2UI',
+      labelEn: 'Try A2UI in Chat',
+    },
+  },
+  {
+    id: 'ui-voice-multimodal',
+    domainId: 'ui_interaction',
+    tier: 3,
+    origin: 'official',
+    titleZh: '语音输入与回复朗读 (STT/TTS)',
+    titleEn: 'Voice Input & Read-Aloud',
+    summaryZh: 'DSH 官方实验扩展包：SenseVoice / DeepSeek 语音输入与回复朗读播报。',
+    summaryEn: 'Official optional bundles for speech-to-text input and read-aloud playback.',
+    pluginMatchers: ['@deepseek-ai/dsh-experimental-voice-input-bundle', '@deepseek-ai/dsh-read-aloud-bundle'],
+    pluginBundleName: '@deepseek-ai/dsh-experimental-voice-input-bundle',
+    displayPlugins: ['@deepseek-ai/dsh-experimental-voice-input-bundle', '@deepseek-ai/dsh-read-aloud-bundle'],
+    requires: ['ui-rich-chat'],
+    benchmarkRefs: ['LobeChat', 'OpenAI Realtime'],
+    jumpTarget: { kind: 'plugin-bundle', packageName: '@deepseek-ai/dsh-experimental-voice-input-bundle', labelZh: '打开语音输入插件页', labelEn: 'Open Voice Bundle' },
+  },
+  {
+    id: 'ui-liveshare',
+    domainId: 'ui_interaction',
+    tier: 3,
+    origin: 'official',
+    titleZh: '多人实时共享会话 (Live Share)',
+    titleEn: 'Multiplayer Live Share',
+    summaryZh: 'DSH 官方可选插件：支持多人实时共享同一 Agent 会话视图与协作。',
+    summaryEn: 'Official optional bundle for real-time collaborative live session sharing.',
+    pluginMatchers: ['@deepseek-ai/dsh-experimental-liveshare'],
+    pluginBundleName: '@deepseek-ai/dsh-experimental-liveshare',
+    displayPlugins: ['@deepseek-ai/dsh-experimental-liveshare'],
+    requires: ['ui-rich-chat'],
+    benchmarkRefs: ['Replit Multiplayer', 'Cursor Shared'],
+    jumpTarget: { kind: 'plugin-bundle', packageName: '@deepseek-ai/dsh-experimental-liveshare', labelZh: '打开 LiveShare 插件页', labelEn: 'Open LiveShare Bundle' },
+  },
+  {
+    id: 'ui-multimodal-studio',
+    domainId: 'ui_interaction',
+    tier: 3,
+    origin: 'planned',
+    titleZh: '多模态生图 / 视频 / 音频工作台',
+    titleEn: 'Multimodal Image, Video & Audio Studio',
+    summaryZh: '在对话与画布内原生调用生图、文生视频、音乐/音效生成模型并管理资产库。',
+    summaryEn: 'Native image, video, and music generation pipelines with reusable asset libraries.',
+    pluginMatchers: ['@deepseek-ai/dsh-media-studio', 'dsh-image-gen'],
+    displayPlugins: ['(能力缺失 · 待建设)'],
+    requires: ['ui-a2ui'],
+    benchmarkRefs: ['Coze Studio', 'LobeChat Midjourney', 'Manus Media'],
+    jumpTarget: { kind: 'plugin-list', labelZh: '发起建设多模态工作台', labelEn: 'Build Media Studio' },
+  },
+
+  // ── 4. Deliverables & Office Output ───────────────────────────────────────
+  {
+    id: 'out-present-preview',
+    domainId: 'deliverables',
+    tier: 1,
+    origin: 'official',
+    titleZh: '交付物卡片与文档实时预览',
+    titleEn: 'Deliverables & Document Preview',
+    summaryZh: '对话尾部自动汇总变更文件与交付卡片，右侧栏原生预览 Markdown/HTML/PDF/Office。',
+    summaryEn: 'Turn-tail deliverable cards with native Markdown, HTML, PDF, and Office preview.',
+    pluginMatchers: ['@deepseek-ai/dsh-client-ui-deliverables', '@deepseek-ai/dsh-client-ui-sidebar-documentpreview', '@deepseek-ai/dsh-tool-present'],
+    displayPlugins: ['@deepseek-ai/dsh-client-ui-deliverables', '@deepseek-ai/dsh-client-ui-sidebar-documentpreview'],
+    benchmarkRefs: ['Manus', 'Claude Artifacts'],
+    jumpTarget: { kind: 'right-sidebar-tab', tabKind: 'files', labelZh: '打开工作区文件与预览', labelEn: 'Open Files & Preview' },
+  },
+  {
+    id: 'out-ppt-engine',
+    domainId: 'deliverables',
+    tier: 2,
+    origin: 'custom',
+    titleZh: 'PPT 演示文稿双引擎输出',
+    titleEn: 'PPT Dual-Engine Generator',
+    summaryZh: '自研增强：JSON 驱动的 WPS/Office COM 与 python-pptx 降级渲染，含 KPI/柱状图版式。',
+    summaryEn: 'Custom JSON-driven PPT engine with WPS/Office COM and python-pptx fallback.',
+    pluginMatchers: ['@deepseek-ai/dsh-desktop-harness', '@deepseek-ai/dsh-office-kit', '@deepseek-ai/dsh-skill-office'],
+    displayPlugins: ['@deepseek-ai/dsh-desktop-harness', '@deepseek-ai/dsh-office-kit'],
+    requires: ['out-present-preview'],
+    benchmarkRefs: ['Genspark Slides', 'Manus'],
+    jumpTarget: {
+      kind: 'chat-prompt',
+      promptZh: '帮我使用 desktop_harness_render_ppt 生成一份 3 页主题演示 PPT 并预览。',
+      promptEn: 'Use desktop_harness_render_ppt to generate a 3-slide presentation and preview it.',
+      labelZh: '一键发起 PPT 生成',
+      labelEn: 'Create PPT in Chat',
+    },
+  },
+  {
+    id: 'out-word-excel-pdf',
+    domainId: 'deliverables',
+    tier: 2,
+    origin: 'official',
+    titleZh: 'Word / Excel / PDF 办公文档引擎',
+    titleEn: 'Word, Excel & PDF Engine',
+    summaryZh: 'DSH 官方 Office Kit 与文档工具，支持 Word、Excel、PDF 的结构化读写与排版。',
+    summaryEn: 'Official Office Kit and document tools for Word, Excel, and PDF creation.',
+    pluginMatchers: ['@deepseek-ai/dsh-office-kit', '@deepseek-ai/dsh-tool-document', '@deepseek-ai/dsh-skill-office'],
+    displayPlugins: ['@deepseek-ai/dsh-office-kit', '@deepseek-ai/dsh-tool-document', '@deepseek-ai/dsh-skill-office'],
+    requires: ['out-present-preview'],
+    benchmarkRefs: ['Cowork', 'Manus'],
+    jumpTarget: {
+      kind: 'chat-prompt',
+      promptZh: '请介绍当前可用的 Word、Excel 和 PDF 文档生成与解析能力，并给出示例。',
+      promptEn: 'List available Word, Excel, and PDF document generation tools and give an example.',
+      labelZh: '在对话中使用文档引擎',
+      labelEn: 'Use Document Tools',
+    },
+  },
+  {
+    id: 'out-data-viz-report',
+    domainId: 'deliverables',
+    tier: 3,
+    origin: 'planned',
+    titleZh: '交互式 HTML 报告与 BI 图表引擎',
+    titleEn: 'Interactive HTML Reports & BI Charts',
+    summaryZh: '一键生成带可筛选表格、ECharts/Chart.js 图表与导出功能的杂志风 HTML 决策报告。',
+    summaryEn: 'Editorial HTML reports and interactive BI charting deliverables.',
+    pluginMatchers: ['@deepseek-ai/dsh-html-report', '@deepseek-ai/dsh-client-ui-report-studio'],
+    displayPlugins: ['(能力缺失 · 待建设)'],
+    requires: ['out-present-preview'],
+    benchmarkRefs: ['Genspark', 'Claude Artifacts'],
+    jumpTarget: { kind: 'plugin-list', labelZh: '发起建设报告引擎', labelEn: 'Build Report Engine' },
+  },
+  {
+    id: 'out-oneclick-deploy',
+    domainId: 'deliverables',
+    tier: 3,
+    origin: 'planned',
+    titleZh: '一键 Web 应用与站点部署',
+    titleEn: 'One-Click Web App Deployment',
+    summaryZh: '将 Agent 生成的前端或全栈应用一键发布到 Cloudflare Pages / Vercel 并返回公网链接。',
+    summaryEn: 'One-click deployment of generated web apps to Cloudflare Pages or Vercel.',
+    pluginMatchers: ['@deepseek-ai/dsh-deploy-vercel', 'dsh-deploy-cloudflare'],
+    displayPlugins: ['(能力缺失 · 待建设)'],
+    requires: ['out-present-preview'],
+    benchmarkRefs: ['Vercel v0', 'Lovable', 'Replit Agent'],
+    jumpTarget: { kind: 'plugin-list', labelZh: '发起建设部署插件', labelEn: 'Build Deploy Plugin' },
+  },
+
+  // ── 5. Bots & External Channels ───────────────────────────────────────────
+  {
+    id: 'bot-dsh-bot',
+    domainId: 'channels_bots',
+    tier: 1,
+    origin: 'community',
+    titleZh: 'DSH-Bot 机器人接入',
+    titleEn: 'DSH-Bot Integration',
+    summaryZh: '第三方社区插件（MJ-CJM/DSH-Bot）：将 DSH 以机器人形态对外服务并回传结果。',
+    summaryEn: 'Community plugin exposing DSH as an interactive remote bot.',
+    pluginMatchers: ['dsh-bot', 'DSH-Bot', '@deepseek-ai/dsh-experimental-im-bundle', '@deepseek-ai/dsh-experimental-im'],
+    pluginBundleName: 'dsh-bot',
+    displayPlugins: ['DSH-Bot', '@deepseek-ai/dsh-experimental-im-bundle'],
+    benchmarkRefs: ['AstrBot', 'OpenClaw', 'Coze'],
+    jumpTarget: { kind: 'plugin-bundle', packageName: 'dsh-bot', labelZh: '打开 DSH-Bot 插件页', labelEn: 'Open DSH-Bot Bundle' },
+  },
+  {
+    id: 'bot-im-connectors',
+    domainId: 'channels_bots',
+    tier: 2,
+    origin: 'official',
+    titleZh: '多平台 IM 通道 (飞书/钉钉/企微)',
+    titleEn: 'Official IM Connectors (Feishu/DingTalk/WeCom)',
+    summaryZh: 'DSH 官方连接器包：打通飞书、钉钉、企业微信与腾讯会议渠道。',
+    summaryEn: 'Official connector bundles for Feishu, DingTalk, WeCom, and Tencent Meeting.',
+    pluginMatchers: [
+      '@deepseek-ai/dsh-feishu',
+      '@deepseek-ai/dsh-dingtalk',
+      '@deepseek-ai/dsh-wecom',
+      '@deepseek-ai/dsh-experimental-im-connector-lark',
+      '@deepseek-ai/dsh-experimental-im-connector-qq',
+    ],
+    pluginBundleName: '@deepseek-ai/dsh-feishu',
+    displayPlugins: ['@deepseek-ai/dsh-feishu', '@deepseek-ai/dsh-dingtalk', '@deepseek-ai/dsh-wecom'],
+    requires: ['bot-dsh-bot'],
+    benchmarkRefs: ['AstrBot', 'Dify Channels', 'Coze'],
+    jumpTarget: { kind: 'plugin-bundle', packageName: '@deepseek-ai/dsh-feishu', labelZh: '打开飞书连接器插件页', labelEn: 'Open Feishu Bundle' },
+  },
+  {
+    id: 'bot-webhook-forge',
+    domainId: 'channels_bots',
+    tier: 3,
+    origin: 'official',
+    titleZh: 'Forge 与 GitHub/GitLab 事件触发',
+    titleEn: 'Forge & GitHub/GitLab Triggers',
+    summaryZh: 'DSH 官方可选插件包：接收 PR、Issue 与外部 Webhook 事件自动唤醒 Agent。',
+    summaryEn: 'Official optional bundle for GitHub/GitLab PR, issue, and webhook triggers.',
+    pluginMatchers: ['@deepseek-ai/dsh-experimental-forge-bundle', '@deepseek-ai/dsh-experimental-webhook-github', '@deepseek-ai/dsh-experimental-forge-github'],
+    pluginBundleName: '@deepseek-ai/dsh-experimental-forge-bundle',
+    displayPlugins: ['@deepseek-ai/dsh-experimental-forge-bundle', '@deepseek-ai/dsh-experimental-webhook-github'],
+    requires: ['bot-dsh-bot'],
+    benchmarkRefs: ['Overcut', 'n8n', 'GitHub Copilot Agents'],
+    jumpTarget: { kind: 'plugin-bundle', packageName: '@deepseek-ai/dsh-experimental-forge-bundle', labelZh: '打开 Forge 插件页', labelEn: 'Open Forge Bundle' },
+  },
+  {
+    id: 'bot-voice-call',
+    domainId: 'channels_bots',
+    tier: 3,
+    origin: 'planned',
+    titleZh: '实时语音电话代理 (Voice Call)',
+    titleEn: 'Real-Time Voice Call Agent',
+    summaryZh: '接入 WebRTC / LiveKit / 电话网，支持低延迟全双工语音对话与外呼办事。',
+    summaryEn: 'Full-duplex low-latency WebRTC / telephony voice call agent.',
+    pluginMatchers: ['@deepseek-ai/dsh-voice-call', 'dsh-livekit-agent'],
+    displayPlugins: ['(能力缺失 · 待建设)'],
+    requires: ['bot-dsh-bot'],
+    benchmarkRefs: ['LiveKit Agents', 'Vapi', 'Twilio AI'],
+    jumpTarget: { kind: 'plugin-list', labelZh: '发起建设语音电话代理', labelEn: 'Build Voice Call Agent' },
+  },
+  {
+    id: 'bot-email-agent',
+    domainId: 'channels_bots',
+    tier: 3,
+    origin: 'planned',
+    titleZh: '邮件自动收发与智能分拣代理',
+    titleEn: 'Autonomous Email Triage & Reply Agent',
+    summaryZh: '通过 IMAP/SMTP 或 Gmail API 自动监控收件箱、分类摘要、起草回复并触发任务。',
+    summaryEn: 'Inbox monitoring, automated triage, draft generation, and email-triggered flows.',
+    pluginMatchers: ['@deepseek-ai/dsh-email-agent', 'dsh-connector-gmail'],
+    displayPlugins: ['(能力缺失 · 待建设)'],
+    requires: ['bot-dsh-bot'],
+    benchmarkRefs: ['Lindy', 'Relay.app', 'n8n Email'],
+    jumpTarget: { kind: 'plugin-list', labelZh: '发起建设邮件代理', labelEn: 'Build Email Agent' },
+  },
+
+  // ── 6. Task & Project Governance ──────────────────────────────────────────
+  {
+    id: 'task-plan-goal',
+    domainId: 'tasks_governance',
+    tier: 1,
+    origin: 'official',
+    titleZh: 'Plan 规划、Todo 与 Goal 驱动',
+    titleEn: 'Plan Mode, Todo & Goal Loops',
+    summaryZh: 'DSH 官方先规划后审批的 Plan 模式、结构化 Todo 清单与多轮 Goal 推进条。',
+    summaryEn: 'Official approval-gated Plan Mode, Todo lists, and Goal tracking.',
+    pluginMatchers: ['@deepseek-ai/dsh-client-ui-plan', '@deepseek-ai/dsh-client-ui-goal', '@deepseek-ai/dsh-plan-mode', '@deepseek-ai/dsh-tool-todo'],
+    displayPlugins: ['@deepseek-ai/dsh-client-ui-plan', '@deepseek-ai/dsh-client-ui-goal', '@deepseek-ai/dsh-tool-todo'],
+    benchmarkRefs: ['Devin Planner', 'Claude Code Plan Mode'],
+    jumpTarget: { kind: 'panel', panelId: null, labelZh: '前往对话使用 Plan/Goal', labelEn: 'Open Chat' },
+  },
+  {
+    id: 'task-schedule',
+    domainId: 'tasks_governance',
+    tier: 2,
+    origin: 'official',
+    titleZh: '定时任务与周期自动化 (Schedule)',
+    titleEn: 'Scheduled Tasks & Automation',
+    summaryZh: 'DSH 官方独立定时任务面板，管理周期巡检、提醒与自动触发会话执行。',
+    summaryEn: 'Official dedicated task scheduler panel for recurring automations.',
+    pluginMatchers: ['@deepseek-ai/dsh-schedule', '@deepseek-ai/dsh-client-ui-schedule', 'ui-schedule'],
+    displayPlugins: ['@deepseek-ai/dsh-schedule', '@deepseek-ai/dsh-client-ui-schedule'],
+    requires: ['task-plan-goal'],
+    benchmarkRefs: ['Emdash Cron', 'Temporal'],
+    jumpTarget: { kind: 'panel', panelId: 'schedules', labelZh: '打开任务调度面板', labelEn: 'Open Schedules' },
+  },
+  {
+    id: 'task-ledger',
+    domainId: 'tasks_governance',
+    tier: 2,
+    origin: 'custom',
+    titleZh: '跨会话任务看板 (Task Ledger)',
+    titleEn: 'Cross-Session Task Ledger',
+    summaryZh: '自研对标 mcp-server-box 的 Markdown 任务看板（T-NNN.md），供 Bot 认领与归档。',
+    summaryEn: 'Custom cross-session Markdown task board (T-NNN.md) and conversation archiver.',
+    pluginMatchers: ['@deepseek-ai/dsh-task-ledger', 'task-ledger'],
+    pluginBundleName: '@deepseek-ai/dsh-task-ledger',
+    displayPlugins: ['@deepseek-ai/dsh-task-ledger'],
+    requires: ['task-plan-goal'],
+    benchmarkRefs: ['mcp-server-box', 'Kepler'],
+    jumpTarget: {
+      kind: 'chat-prompt',
+      promptZh: '请列出当前项目 Task Ledger 中的任务列表与状态。',
+      promptEn: 'List all tasks and statuses in the current project Task Ledger.',
+      labelZh: '查看任务看板',
+      labelEn: 'Inspect Task Ledger',
+    },
+  },
+  {
+    id: 'task-bg-jobs',
+    domainId: 'tasks_governance',
+    tier: 2,
+    origin: 'official',
+    titleZh: '后台长任务与流式观测 (Jobs)',
+    titleEn: 'Background Jobs & Live Output',
+    summaryZh: 'DSH 官方后台任务管理器，监控长耗时编译、服务进程与实时日志流。',
+    summaryEn: 'Official background command manager with live streaming output panels.',
+    pluginMatchers: ['@deepseek-ai/dsh-client-ui-jobs', '@deepseek-ai/dsh-jobs', 'ui-jobs'],
+    displayPlugins: ['@deepseek-ai/dsh-client-ui-jobs', '@deepseek-ai/dsh-jobs'],
+    requires: ['task-plan-goal'],
+    benchmarkRefs: ['Temporal', 'OpenHands'],
+    jumpTarget: { kind: 'panel', panelId: null, labelZh: '进入工作台查看 Jobs', labelEn: 'Open Chat' },
+  },
+  {
+    id: 'task-issue-sync',
+    domainId: 'tasks_governance',
+    tier: 3,
+    origin: 'official',
+    titleZh: '外部协作同步 (Linear / Notion / 腾讯文档)',
+    titleEn: 'External Issue & Doc Sync',
+    summaryZh: 'DSH 官方连接器包：连接 Linear、Notion 与腾讯文档，将需求同步进 Agent 流。',
+    summaryEn: 'Official connector bundles for Linear, Notion, and Tencent Docs.',
+    pluginMatchers: ['@deepseek-ai/dsh-linear', '@deepseek-ai/dsh-notion', '@deepseek-ai/dsh-tencent-docs'],
+    pluginBundleName: '@deepseek-ai/dsh-linear',
+    displayPlugins: ['@deepseek-ai/dsh-linear', '@deepseek-ai/dsh-notion', '@deepseek-ai/dsh-tencent-docs'],
+    requires: ['task-ledger'],
+    benchmarkRefs: ['Emdash Trackers', 'Overcut'],
+    jumpTarget: { kind: 'plugin-bundle', packageName: '@deepseek-ai/dsh-linear', labelZh: '打开 Linear 插件页', labelEn: 'Open Linear Bundle' },
+  },
+  {
+    id: 'task-pr-autopilot',
+    domainId: 'tasks_governance',
+    tier: 3,
+    origin: 'planned',
+    titleZh: '多仓库 PR 自动审查与合并流水线',
+    titleEn: 'Multi-Repo PR Review & Merge Autopilot',
+    summaryZh: '跨仓库同步拆解 Issue、并行改代码、运行 CI、自动 Code Review 并安全合并 PR。',
+    summaryEn: 'Cross-repo issue decomposition, parallel fixes, CI verification, and PR autopilot.',
+    pluginMatchers: ['@deepseek-ai/dsh-pr-autopilot', 'dsh-multi-repo-pr'],
+    displayPlugins: ['(能力缺失 · 待建设)'],
+    requires: ['task-ledger'],
+    benchmarkRefs: ['Devin', 'Factory AI', 'Kepler'],
+    jumpTarget: { kind: 'plugin-list', labelZh: '发起建设 PR 流水线', labelEn: 'Build PR Autopilot' },
+  },
+
+  // ── 7. Knowledge, Memory & Skills ─────────────────────────────────────────
+  {
+    id: 'know-mcp',
+    domainId: 'knowledge_skills',
+    tier: 1,
+    origin: 'official',
+    titleZh: 'MCP 工具集群与 OAuth 凭据托管',
+    titleEn: 'MCP Server Fleet & Credentials',
+    summaryZh: 'DSH 官方 MCP Server 管理器，支持本地/远程工具发现与 OAuth/Token 凭据注入。',
+    summaryEn: 'Official MCP server lifecycle manager with OAuth account and credentials.',
+    pluginMatchers: ['@deepseek-ai/dsh-mcp-manager', '@deepseek-ai/dsh-mcp-account', 'mcp-manager'],
+    pluginBundleName: '@deepseek-ai/dsh-client-ui-connectors',
+    displayPlugins: ['@deepseek-ai/dsh-mcp-manager', '@deepseek-ai/dsh-mcp-account'],
+    benchmarkRefs: ['MCP', 'Claude Code', 'Cursor'],
+    jumpTarget: { kind: 'plugin-bundle', packageName: '@deepseek-ai/dsh-client-ui-connectors', labelZh: '打开连接器与 MCP 页', labelEn: 'Open Connectors' },
+  },
+  {
+    id: 'know-skills',
+    domainId: 'knowledge_skills',
+    tier: 1,
+    origin: 'official',
+    titleZh: 'Skills 技能体系（后续独立地图）',
+    titleEn: 'Skills Registry & Discovery',
+    summaryZh: 'DSH 官方 SKILL.md 渐进式披露加载体系，后续将独立推出 Skills 能力地图。',
+    summaryEn: 'Official progressive-disclosure SKILL.md loader for the upcoming Skills Map.',
+    pluginMatchers: ['@deepseek-ai/dsh-client-ui-skill', '@deepseek-ai/dsh-skill-filesystem', '@deepseek-ai/dsh-tool-skill'],
+    displayPlugins: ['@deepseek-ai/dsh-client-ui-skill', '@deepseek-ai/dsh-skill-filesystem'],
+    benchmarkRefs: ['Claude Skills', 'Agent Skills Spec'],
+    jumpTarget: { kind: 'plugin-list', labelZh: '打开插件管理', labelEn: 'Open Plugins' },
+  },
+  {
+    id: 'know-web-search',
+    domainId: 'knowledge_skills',
+    tier: 2,
+    origin: 'official',
+    titleZh: '联网搜索与网页抓取',
+    titleEn: 'Web Search & HTTP Fetch',
+    summaryZh: 'DSH 官方联网搜索与网页正文抓取，为 Agent 提供实时外部知识。',
+    summaryEn: 'Official real-time web search and HTTP page fetching.',
+    pluginMatchers: ['@deepseek-ai/dsh-tool-web', '@deepseek-ai/dsh-client-ui-settings-web-search'],
+    pluginItemId: 'web-search',
+    displayPlugins: ['@deepseek-ai/dsh-tool-web', '@deepseek-ai/dsh-client-ui-settings-web-search'],
+    requires: ['know-mcp'],
+    benchmarkRefs: ['Dify Search', 'Perplexity'],
+    jumpTarget: { kind: 'plugin-item', itemId: 'web-search', labelZh: '打开联网搜索配置', labelEn: 'Open Web Search' },
+  },
+  {
+    id: 'know-skill-broker',
+    domainId: 'knowledge_skills',
+    tier: 3,
+    origin: 'custom',
+    titleZh: 'Autonomous Skill Broker 技能路由',
+    titleEn: 'Autonomous Skill Broker',
+    summaryZh: '自研通过 Seeflow 热挂载项目技术栈指纹识别与按需技能/MCP 懒加载路由。',
+    summaryEn: 'Custom project-fingerprinted skill and lazy MCP hot-mounting from Seeflow.',
+    pluginMatchers: ['@deepseek-ai/dsh-client-ui-seeflow'],
+    displayPlugins: ['@deepseek-ai/dsh-client-ui-seeflow'],
+    requires: ['know-skills'],
+    benchmarkRefs: ['Seeflow Skill Broker', 'Mastra'],
+    jumpTarget: { kind: 'panel', panelId: 'seeflow', labelZh: '前往 Seeflow 配置', labelEn: 'Open Seeflow' },
+  },
+  {
+    id: 'know-session-search',
+    domainId: 'knowledge_skills',
+    tier: 2,
+    origin: 'official',
+    titleZh: '跨会话全文检索',
+    titleEn: 'Cross-Session Full-Text Search',
+    summaryZh: 'DSH 官方可选插件：基于 SQLite 的跨历史会话全文关键词检索。',
+    summaryEn: 'Official optional bundle for SQLite full-text search across past sessions.',
+    pluginMatchers: ['@deepseek-ai/dsh-experimental-session-search'],
+    pluginBundleName: '@deepseek-ai/dsh-experimental-session-search',
+    displayPlugins: ['@deepseek-ai/dsh-experimental-session-search'],
+    requires: ['know-skills'],
+    benchmarkRefs: ['LobeChat Search', 'Cursor History'],
+    jumpTarget: { kind: 'plugin-bundle', packageName: '@deepseek-ai/dsh-experimental-session-search', labelZh: '打开会话检索插件页', labelEn: 'Open Search Bundle' },
+  },
+  {
+    id: 'know-vector-rag',
+    domainId: 'knowledge_skills',
+    tier: 3,
+    origin: 'planned',
+    titleZh: '多源企业知识库与混合向量 RAG',
+    titleEn: 'Multi-Source Knowledge Base & Hybrid RAG',
+    summaryZh: '文档切片、向量索引、BM25+语义混合召回与重排序管线，挂载私有 PDF/Wiki 知识库。',
+    summaryEn: 'Document chunking, vector indexing, hybrid BM25 + semantic retrieval, and reranking.',
+    pluginMatchers: ['@deepseek-ai/dsh-rag-knowledge', 'dsh-vector-kb'],
+    displayPlugins: ['(能力缺失 · 待建设)'],
+    requires: ['know-session-search'],
+    benchmarkRefs: ['Dify Knowledge', 'RagFlow', 'LlamaIndex'],
+    jumpTarget: { kind: 'plugin-list', labelZh: '发起建设知识库 RAG', labelEn: 'Build RAG Plugin' },
+  },
+  {
+    id: 'know-episodic-memory',
+    domainId: 'knowledge_skills',
+    tier: 3,
+    origin: 'planned',
+    titleZh: '长期情景与用户画像记忆层',
+    titleEn: 'Episodic & User-Profile Memory Layer',
+    summaryZh: '脱离上下文窗口的独立长期记忆层，后台自动提炼用户偏好、事实图谱并按需召回。',
+    summaryEn: 'Dedicated out-of-context semantic and episodic memory layer with auto fact extraction.',
+    pluginMatchers: ['@deepseek-ai/dsh-memory-mem0', 'dsh-episodic-memory'],
+    displayPlugins: ['(能力缺失 · 待建设)'],
+    requires: ['know-session-search'],
+    benchmarkRefs: ['Mem0', 'Letta (MemGPT)', 'Cortex Memory'],
+    jumpTarget: { kind: 'plugin-list', labelZh: '发起建设长期记忆层', labelEn: 'Build Memory Layer' },
+  },
+
+  // ── 8. Security & Observability ───────────────────────────────────────────
+  {
+    id: 'sec-sandbox-perm',
+    domainId: 'observability_security',
+    tier: 1,
+    origin: 'official',
+    titleZh: '权限预设、沙箱与密钥脱敏',
+    titleEn: 'Permissions, Sandbox & Secret Masking',
+    summaryZh: 'DSH 官方分层权限策略、Windows ACL/bwrap 沙箱隔离与对话中敏感凭据自动打码。',
+    summaryEn: 'Official permission presets, OS sandboxing, and automatic secret masking.',
+    pluginMatchers: ['@deepseek-ai/dsh-client-ui-permission-presets', '@deepseek-ai/dsh-client-ui-secret-mask', '@deepseek-ai/dsh-sandbox'],
+    displayPlugins: ['@deepseek-ai/dsh-client-ui-permission-presets', '@deepseek-ai/dsh-client-ui-secret-mask'],
+    benchmarkRefs: ['Overcut', 'Claude Code Sandbox'],
+    jumpTarget: { kind: 'plugin-item', itemId: 'shell', labelZh: '打开执行与安全配置', labelEn: 'Open Shell Config' },
+  },
+  {
+    id: 'sec-trajectory-stats',
+    domainId: 'observability_security',
+    tier: 2,
+    origin: 'official',
+    titleZh: '执行轨迹、Token 计量与会话统计',
+    titleEn: 'Trajectories, Token Meter & Stats',
+    summaryZh: 'DSH 官方工具调用轨迹视图、轮次大纲、Token 消耗统计与会话日志导出。',
+    summaryEn: 'Official tool trajectory viewer, turn outline, token metering, and log export.',
+    pluginMatchers: ['@deepseek-ai/dsh-client-ui-trajectory', '@deepseek-ai/dsh-session-stats', '@deepseek-ai/dsh-session-log-export'],
+    displayPlugins: ['@deepseek-ai/dsh-client-ui-trajectory', '@deepseek-ai/dsh-session-stats'],
+    requires: ['sec-sandbox-perm'],
+    benchmarkRefs: ['LangSmith', 'Kepler Agent Graph'],
+    jumpTarget: { kind: 'panel', panelId: null, labelZh: '进入工作台查看轨迹', labelEn: 'Open Chat' },
+  },
+  {
+    id: 'sec-plugin-market',
+    domainId: 'observability_security',
+    tier: 2,
+    origin: 'custom',
+    titleZh: '插件热管理与能力地图',
+    titleEn: 'Plugin Manager & Capability Map',
+    summaryZh: 'DSH 插件热管理 + 自研交互式《能力地图》科技树，实时盘点全平台能力。',
+    summaryEn: 'Plugin lifecycle manager paired with custom live Capability Map.',
+    pluginMatchers: ['@deepseek-ai/dsh-client-ui-plugin-manager', '@deepseek-ai/dsh-client-ui-capability-map'],
+    displayPlugins: ['@deepseek-ai/dsh-client-ui-plugin-manager', '@deepseek-ai/dsh-client-ui-capability-map'],
+    requires: ['sec-sandbox-perm'],
+    benchmarkRefs: ['Dify Plugin Market', 'LobeChat Plugins'],
+    jumpTarget: { kind: 'panel', panelId: 'plugins', labelZh: '打开插件管理', labelEn: 'Open Plugins' },
+  },
+  {
+    id: 'sec-auto-eval',
+    domainId: 'observability_security',
+    tier: 3,
+    origin: 'official',
+    titleZh: '自动审查与 OTel 追踪',
+    titleEn: 'Auto-Review & OTel Telemetry',
+    summaryZh: 'DSH 官方可选插件包：自动化输出审查与 OpenTelemetry 分布式追踪。',
+    summaryEn: 'Official optional bundle for automated output review and OTel tracing.',
+    pluginMatchers: ['@deepseek-ai/dsh-experimental-auto-review', '@deepseek-ai/dsh-telemetry-otel'],
+    pluginBundleName: '@deepseek-ai/dsh-experimental-auto-review',
+    displayPlugins: ['@deepseek-ai/dsh-experimental-auto-review', '@deepseek-ai/dsh-telemetry-otel'],
+    requires: ['sec-trajectory-stats'],
+    benchmarkRefs: ['LangSmith', 'OpenTelemetry'],
+    jumpTarget: { kind: 'plugin-bundle', packageName: '@deepseek-ai/dsh-experimental-auto-review', labelZh: '打开自动审查插件页', labelEn: 'Open Auto-Review Bundle' },
+  },
+  {
+    id: 'sec-budget-circuit',
+    domainId: 'observability_security',
+    tier: 3,
+    origin: 'planned',
+    titleZh: 'Token 预算熔断与成本归因治理',
+    titleEn: 'Budget Caps & Cost Attribution',
+    summaryZh: '按会话/任务/Bot 设定硬性 Token 与费用上限，超限自动暂停熔断并输出成本报表。',
+    summaryEn: 'Hard per-session/bot token and cost caps with circuit breakers and attribution.',
+    pluginMatchers: ['@deepseek-ai/dsh-budget-guard', 'dsh-cost-governor'],
+    displayPlugins: ['(能力缺失 · 待建设)'],
+    requires: ['sec-trajectory-stats'],
+    benchmarkRefs: ['OpenHands Control Plane', 'Langfuse', 'Helicone'],
+    jumpTarget: { kind: 'plugin-list', labelZh: '发起建设预算熔断', labelEn: 'Build Budget Guard' },
+  },
+  {
+    id: 'sec-guardrails-owasp',
+    domainId: 'observability_security',
+    tier: 3,
+    origin: 'planned',
+    titleZh: 'AI 护栏与提示注入防护引擎',
+    titleEn: 'OWASP Guardrails & Prompt Injection Defense',
+    summaryZh: '针对 OWASP Agentic Top 10 的动态风险评分网关、间接提示注入拦截与数据防外泄策略。',
+    summaryEn: 'Dynamic risk-scoring policy engine blocking prompt injection and data exfiltration.',
+    pluginMatchers: ['@deepseek-ai/dsh-guardrails', 'dsh-owasp-shield'],
+    displayPlugins: ['(能力缺失 · 待建设)'],
+    requires: ['sec-sandbox-perm'],
+    benchmarkRefs: ['OWASP Agentic 2026', 'ClawMoat', 'NeMo Guardrails'],
+    jumpTarget: { kind: 'plugin-list', labelZh: '发起建设 AI 护栏', labelEn: 'Build Guardrails' },
+  },
+]
+
+/**
+ * Heuristic classifier for newly installed third-party or custom plugins that
+ * have not yet been manually added to CAPABILITY_CATALOG.
+ */
+export function classifyUnknownPlugin(packageName: string): CapabilityDomainId {
+  const lower = packageName.toLowerCase()
+  if (/(bot|feishu|lark|dingtalk|wecom|telegram|qq|discord|slack|webhook|im-|mail|voice-call)/u.test(lower)) {
+    return 'channels_bots'
+  }
+  if (/(ppt|word|docx|xlsx|excel|pdf|office|document|report|deliverable|present|deploy)/u.test(lower)) {
+    return 'deliverables'
+  }
+  if (/(cua|computer|desktop|browser|playwright|stagehand|runner|terminal|shell|bash|pwsh|ssh|e2b|microvm)/u.test(lower)) {
+    return 'execution'
+  }
+  if (/(a2ui|voice|speech|tts|stt|read-aloud|chat|sidebar|theme|liveshare|media|ui-)/u.test(lower)) {
+    return 'ui_interaction'
+  }
+  if (/(task|ledger|schedule|cron|goal|plan|todo|job|linear|notion|pr-)/u.test(lower)) {
+    return 'tasks_governance'
+  }
+  if (/(skill|mcp|memory|mem0|rag|search|knowledge|broker)/u.test(lower)) {
+    return 'knowledge_skills'
+  }
+  if (/(seeflow|subagent|team|orchestr|workflow|worktree|forge|codex|claude-code|a2a|durable)/u.test(lower)) {
+    return 'orchestration'
+  }
+  return 'observability_security'
+}
