@@ -1,0 +1,3 @@
+- insert:
+    - id: prompts-people
+      name: '@deepseek-ai/dsh-prompts-people'

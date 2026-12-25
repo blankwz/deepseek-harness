@@ -1,0 +1,3 @@
+- insert:
+    - id: rag-knowledge
+      name: '@deepseek-ai/dsh-rag-knowledge'

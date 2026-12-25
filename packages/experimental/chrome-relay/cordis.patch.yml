@@ -1,0 +1,3 @@
+- insert:
+    - id: chrome-relay
+      name: '@deepseek-ai/dsh-chrome-relay'

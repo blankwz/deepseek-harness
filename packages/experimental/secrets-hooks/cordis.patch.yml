@@ -1,0 +1,3 @@
+- insert:
+    - id: secrets-hooks
+      name: '@deepseek-ai/dsh-secrets-hooks'

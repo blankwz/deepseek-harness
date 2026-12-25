@@ -1,0 +1,24 @@
+{
+  "name": "@deepseek-ai/dsh-secrets-hooks",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "AES-256-GCM encrypted Secrets Vault and lifecycle Hooks automation engine for DSH",
+  "license": "MIT",
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./vault": "./src/vault.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "workspace:~",
+    "@deepseek-ai/dsh-tools": "workspace:*"
+  }
+}

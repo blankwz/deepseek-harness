@@ -451,6 +451,25 @@
       name: '@deepseek-ai/dsh-episodic-memory'
     - id: guardrails
       name: '@deepseek-ai/dsh-guardrails'
+    # Alma-benchmarked capability expansion (budget guard/RTK, media studio, hybrid RAG, secrets/hooks, Chrome CDP relay, multi-CLI fleet/swarm/personal IM).
+    - id: budget-guard
+      name: '@deepseek-ai/dsh-budget-guard'
+    - id: media-studio
+      name: '@deepseek-ai/dsh-media-studio'
+    - id: rag-knowledge
+      name: '@deepseek-ai/dsh-rag-knowledge'
+    - id: secrets-hooks
+      name: '@deepseek-ai/dsh-secrets-hooks'
+    - id: chrome-relay
+      name: '@deepseek-ai/dsh-chrome-relay'
+    - id: fleet-swarm
+      name: '@deepseek-ai/dsh-fleet-swarm'
+    - id: a2a
+      name: '@deepseek-ai/dsh-a2a'
+    - id: deploy-studio
+      name: '@deepseek-ai/dsh-deploy-studio'
+    - id: prompts-people
+      name: '@deepseek-ai/dsh-prompts-people'
 
     # Connector account sections on the Plugins page; CLI app plugins and MCP
     # connectors register their accounts with `ctx.connectorAccounts`.

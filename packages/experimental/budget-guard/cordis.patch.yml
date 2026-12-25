@@ -1,0 +1,3 @@
+- insert:
+    - id: budget-guard
+      name: '@deepseek-ai/dsh-budget-guard'

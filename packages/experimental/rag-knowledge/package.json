@@ -1,0 +1,24 @@
+{
+  "name": "@deepseek-ai/dsh-rag-knowledge",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Multi-source local knowledge base with chunking, hybrid BM25 + cosine vector retrieval, and RRF reranking on node:sqlite",
+  "license": "MIT",
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./store": "./src/store.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "workspace:~",
+    "@deepseek-ai/dsh-tools": "workspace:*"
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "name": "@deepseek-ai/dsh-fleet-swarm",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Multi-CLI agent fleet digest (Lead/needsYou), Swarm shared board with @mention routing & stall detection, and Personal IM (Telegram/Discord/WeChat) bridge for DSH",
+  "license": "MIT",
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./coordinator": "./src/coordinator.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "workspace:~",
+    "@deepseek-ai/dsh-tools": "workspace:*"
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "name": "@deepseek-ai/dsh-deploy-studio",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "One-click web app deployment planner and Cloudflare Pages / Vercel release ledger for DSH",
+  "license": "MIT",
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./deployer": "./src/deployer.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "workspace:~",
+    "@deepseek-ai/dsh-tools": "workspace:*"
+  }
+}

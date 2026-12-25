@@ -1,0 +1,24 @@
+{
+  "name": "@deepseek-ai/dsh-budget-guard",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Token budget caps, cost attribution, circuit breaker, and RTK-style CLI output compression for DSH",
+  "license": "MIT",
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./engine": "./src/engine.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "workspace:~",
+    "@deepseek-ai/dsh-tools": "workspace:*"
+  }
+}
