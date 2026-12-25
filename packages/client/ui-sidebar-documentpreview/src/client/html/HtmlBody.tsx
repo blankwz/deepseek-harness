@@ -5,6 +5,7 @@ import type { InjectFace, PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/c
 import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
 import type { DocumentPreviewProps } from '../document/contract.ts'
 import { LoadingIndicator } from '../LoadingIndicator.tsx'
+import { VisualAnnotationHost } from '../VisualAnnotationOverlay.tsx'
 import { createHtmlDocument } from './bootstrap.ts'
 import { createBasicHtmlDocument } from './basic-document.ts'
 import { packHtml } from './pack.ts'
@@ -83,9 +84,19 @@ export function HtmlBody({
   }, [interactivePreview, setResources])
   if (content.kind !== 'bytes') return null
   const frameName = `dsh-sidebar-html-${tab.id}`
-  if (!interactivePreview) return <BasicHtmlFrame data={content.data} frameName={frameName} t={t} />
-  return <HtmlFrame key={resourceAddress} data={content.data} resourceAddress={resourceAddress}
-    readRelated={readRelated} signal={tab.signal} frameName={frameName} addResource={addResource} setResources={setResources} t={t} />
+  if (!interactivePreview) {
+    return (
+      <VisualAnnotationHost targetPath={resourceAddress}>
+        <BasicHtmlFrame data={content.data} frameName={frameName} t={t} />
+      </VisualAnnotationHost>
+    )
+  }
+  return (
+    <VisualAnnotationHost targetPath={resourceAddress}>
+      <HtmlFrame key={resourceAddress} data={content.data} resourceAddress={resourceAddress}
+        readRelated={readRelated} signal={tab.signal} frameName={frameName} addResource={addResource} setResources={setResources} t={t} />
+    </VisualAnnotationHost>
+  )
 }
 
 /** Static preview mounts a separate browsing context so a mode change retires running scripts. */

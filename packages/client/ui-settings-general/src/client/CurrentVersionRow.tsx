@@ -6,7 +6,7 @@ import type { DesktopChannelSource } from './desktop-channel-source.ts'
 import css from './CurrentVersionRow.module.css'
 
 const UNLOCK_CLICKS_REQUIRED = 5
-const CUSTOM_RELEASE_VERSION = '0.0.3'
+const CUSTOM_RELEASE_VERSION = '0.0.4'
 
 /** Channel observation and optional Desktop unlock action injected into CurrentVersionRow. */
 export interface CurrentVersionRowInjected {

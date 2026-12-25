@@ -49,6 +49,8 @@ export type {
 } from './contract/turn-process.ts'
 export type { ChatKey } from './locale.ts'
 export { ReviewCommentStore, TurnDiffStore } from './model/turn-diff-review.ts'
+export { TurnDiffReviewPanel } from './chat/TurnDiffReviewPanel.tsx'
+export type { TurnDiffReviewPanelProps } from './chat/TurnDiffReviewPanel.tsx'
 export type {
   FileChangeKind,
   ReviewCommentChip,

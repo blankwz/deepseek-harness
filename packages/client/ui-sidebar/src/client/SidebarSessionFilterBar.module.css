@@ -1,0 +1,65 @@
+.bar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px 8px;
+}
+
+.search {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 5px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--dsw-alias-border-l2, rgba(128, 128, 128, 0.26));
+  background: var(--dsw-alias-bg-base, transparent);
+  color: inherit;
+  font-size: 12px;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.chip {
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--dsw-alias-border-l2, rgba(128, 128, 128, 0.28));
+  background: transparent;
+  color: var(--dsw-alias-text-secondary, #666666);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.chipActive {
+  border-color: var(--dsw-alias-brand-primary, #2563eb);
+  background: rgba(37, 99, 235, 0.12);
+  color: var(--dsw-alias-brand-primary, #2563eb);
+  font-weight: 500;
+}
+
+.hoverCard {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--dsw-alias-border-l2, rgba(128, 128, 128, 0.28));
+  background: var(--dsw-alias-bg-elevated, #ffffff);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+  font-size: 12px;
+  min-width: 180px;
+}
+
+.hoverTitle {
+  font-weight: 600;
+}
+
+.hoverMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: var(--dsw-alias-text-secondary, #666666);
+  font-size: 11px;
+}

@@ -58,6 +58,8 @@ export type { DocumentContent, DocumentPreviewProps, DocumentScrollNavigation, D
 export type { DocumentLoadMode, DocumentPreviewDefinition } from './document/registry.ts'
 export { VisualAnnotationStore } from './visual-annotations.ts'
 export type { NormalizedBox, VisualAnnotationPin } from './visual-annotations.ts'
+export { VisualAnnotationHost } from './VisualAnnotationOverlay.tsx'
+export type { VisualAnnotationHostProps } from './VisualAnnotationOverlay.tsx'
 
 declare module '@deepseek-ai/cordis' {
   interface Context {

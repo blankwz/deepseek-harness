@@ -54,6 +54,8 @@ export {
   GENUI_ALLOWED_COMPONENTS,
   parsePartialGenUiJsx,
 } from './partial-jsx-genui.ts'
+export { GenUiSurface } from './GenUiSurface.tsx'
+export type { GenUiSurfaceProps } from './GenUiSurface.tsx'
 export type {
   ExtractedGenUiSegment,
   GenUiComponentName,

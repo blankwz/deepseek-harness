@@ -25,6 +25,8 @@ export type {
 } from './contract/slots.ts'
 export type { SidebarKey } from './locales.ts'
 export { buildSessionHoverSummary, filterAndSortSidebarSessions } from './session-filter.ts'
+export { SessionHoverCard, SidebarSessionFilterBar } from './SidebarSessionFilterBar.tsx'
+export type { SessionHoverCardProps, SidebarSessionFilterBarProps } from './SidebarSessionFilterBar.tsx'
 export type {
   SessionHoverSummary,
   SidebarSessionFilter,

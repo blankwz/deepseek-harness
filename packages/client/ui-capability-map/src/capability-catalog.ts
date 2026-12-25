@@ -507,6 +507,26 @@ export const CAPABILITY_CATALOG: readonly CapabilityNodeDef[] = [
       labelEn: 'Open Settings Workbench',
     },
   },
+  {
+    id: 'ui-lody-interactive-workbench',
+    domainId: 'orchestration',
+    tier: 2,
+    origin: 'custom',
+    titleZh: '可视化交互工作台组件集',
+    titleEn: 'Interactive Workbench UI Surfaces',
+    summaryZh: '将 Lody 能力落成可挂载的 React 交互界面：HTML 预览画布直接挂载可视化打点批注浮层（VisualAnnotationHost）、流式 GenUI 交互卡片渲染器（GenUiSurface）、按轮次 Diff 审查与行级评审批注面板（TurnDiffReviewPanel）以及侧边栏多会话筛选栏与悬停摘要卡。',
+    summaryEn: 'Mounted React workbench UI surfaces: live VisualAnnotationHost overlay on HTML previews, interactive streaming GenUiSurface renderer, TurnDiffReviewPanel for per-turn revert and line-level review chips, and SidebarSessionFilterBar with SessionHoverCard.',
+    pluginMatchers: ['@deepseek-ai/dsh-client-ui-a2ui', '@deepseek-ai/dsh-client-ui-sidebar-documentpreview', '@deepseek-ai/dsh-client-ui-chat', '@deepseek-ai/dsh-client-ui-sidebar'],
+    displayPlugins: ['@deepseek-ai/dsh-client-ui-sidebar-documentpreview', '@deepseek-ai/dsh-client-ui-a2ui', '@deepseek-ai/dsh-client-ui-chat', '@deepseek-ai/dsh-client-ui-sidebar'],
+    requires: ['ui-streaming-genui-preview-pins', 'exec-turn-diff-review'],
+    benchmarkRefs: ['Lody Preview Overlay', 'Lody GenUI', 'Lody Code Review'],
+    jumpTarget: {
+      kind: 'panel',
+      panelId: 'settings',
+      labelZh: '打开设置工作台',
+      labelEn: 'Open Settings Workbench',
+    },
+  },
 
   // ── 2. Computer Use & Execution ───────────────────────────────────────────
   {
