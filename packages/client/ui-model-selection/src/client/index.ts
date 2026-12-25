@@ -29,6 +29,23 @@ export type { ModelDirectoryState } from './directory.ts'
 export { ModelDirectoryResolver } from './service.ts'
 export type { ModelLabelOwner, ModelSelectInjected, ModelTeamIconOwner } from './slots.ts'
 export type { ModelKey } from './locales.ts'
+export {
+  createPerModelEffortMemory,
+  createRecentModelMemory,
+  deriveEffectiveModelSelection,
+  findCatalogModel,
+  isValidEffortForModel,
+  modelSelectionKey,
+  resolveModelSwitchSelection,
+  sharedPerModelEffortMemory,
+  sharedRecentModelMemory,
+} from './selection-derivation.ts'
+export type {
+  CatalogModelEntry,
+  PerModelEffortMemory,
+  RecentModelEntry,
+  RecentModelMemory,
+} from './selection-derivation.ts'
 
 declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   interface LocaleNamespaceMap {

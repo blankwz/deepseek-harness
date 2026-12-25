@@ -232,9 +232,12 @@ function unfoldModels(): void {
 
 /** Open the editor of one configured row as it first appears: advanced settings and stored model rows folded. */
 function openRow(provider: string): void {
-  const row = screen.getByText(provider).closest('li')
+  const byAttr = document.querySelector<HTMLElement>(`li[data-provider="${provider}"]`)
+  const row = byAttr ?? screen.getAllByText(provider).map(node => node.closest('li')).find(el => el !== null) ?? null
   if (row === null) throw new Error(`no row for ${provider}`)
-  fireEvent.click(within_(row, en.edit))
+  const trigger = row.querySelector('button')
+  if (trigger === null) throw new Error(`no sidebar trigger for ${provider}`)
+  fireEvent.click(trigger)
 }
 
 /** Open the editor of one configured row with its advanced fold and every model row unfolded. */
@@ -279,7 +282,7 @@ function invalidFields(): (string | null)[] {
 /** The labels of the fields on the page, in document order, leaving out those inside a folded section. */
 function shownFields(): (string | null)[] {
   return [...document.querySelectorAll('input,select')]
-    .filter(el => el.closest('[hidden]') === null)
+    .filter(el => el.closest('[hidden]') === null && el.getAttribute('aria-label') !== en.searchProviders)
     .map(el => el.getAttribute('aria-label'))
 }
 
@@ -1197,7 +1200,8 @@ describe('provider rows', () => {
     })
 
     const rowOf = (provider: string): HTMLElement => {
-      const row = screen.getByText(provider).closest('li')
+      const row = document.querySelector<HTMLElement>(`li[data-provider="${provider}"]`)
+        ?? screen.getByText(provider).closest('li')
       if (row === null) throw new Error(`no row for ${provider}`)
       return row
     }

@@ -7,7 +7,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { ChangeEvent, ReactNode } from 'react'
-import type { CredentialInfo, LlmNativeAuth, SettingsNamespaceView, SettingsPathOpView } from '@deepseek-ai/dsh-api-remotes/client'
+import type { CredentialInfo, LlmDiscoveredModel, LlmModelDiscoveryRequest, LlmNativeAuth, SettingsNamespaceView, SettingsPathOpView } from '@deepseek-ai/dsh-api-remotes/client'
 import type { JsonValue } from '@deepseek-ai/dsh-util-values'
 import { Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import {
@@ -30,6 +30,7 @@ import type { en } from './locales.ts'
 import { ApiKeyInput } from './ApiKeyInput.tsx'
 import { ModelsGuideLink } from './ModelsGuideLink.tsx'
 import { RetryPolicyEditor, retryPolicyDefaults, retryPolicyFailure } from './RetryPolicyEditor.tsx'
+import type { ProviderCatalogPreset } from './provider-catalog.tsx'
 import styles from './ModelsSection.module.css'
 
 /** Per-adapter-family curated field sets (unknown namespaces get the hint alone). */
@@ -104,6 +105,10 @@ export interface ProviderEditorProps {
   onClose: (changed: boolean) => void
   /** Called on a credential form submission before the save starts. */
   onSubmitCredential?: () => void
+  /** Optional Alma preset metadata enriching the editor with links and region toggles. */
+  preset?: ProviderCatalogPreset
+  /** Notified whenever the current draft endpoint or typed API key changes for connection testing. */
+  onProbeChange?: (probe: { readonly settingsNs: string; readonly request: LlmModelDiscoveryRequest }) => void
   /**
    * Called once per change with whether the apply or the model list's
    * endpoint interrogation is in flight, so the owner can hold its surface
@@ -206,8 +211,11 @@ export function ProviderEditor(props: ProviderEditorProps): ReactNode {
   const keyRemoval = typeof keyDraft === 'object' ? keyDraft : undefined
   const [busy, setBusy] = useState(false)
   const [listBusy, setListBusy] = useState(false)
-  const { onBusyChange, onClose } = props
-  useEffect(() => { onBusyChange?.(busy || listBusy) }, [busy, listBusy, onBusyChange])
+  const [magpieModels, setMagpieModels] = useState<readonly LlmDiscoveredModel[] | undefined>(undefined)
+  const [magpieDiscovering, setMagpieDiscovering] = useState(false)
+  const [magpieDiscoveryError, setMagpieDiscoveryError] = useState<string | undefined>(undefined)
+  const { onBusyChange, onClose, onProbeChange } = props
+  useEffect(() => { onBusyChange?.(busy || listBusy || magpieDiscovering) }, [busy, listBusy, magpieDiscovering, onBusyChange])
   const [failure, setFailure] = useState<SaveFailure | undefined>(undefined)
   const [customizedOpen, setCustomizedOpen] = useState(false)
   /** Refused saves so far, and whether the last one found the required key missing. */
@@ -311,6 +319,11 @@ export function ProviderEditor(props: ProviderEditorProps): ReactNode {
     ...probeApi === undefined ? {} : { api: probeApi },
     ...keyValue.length === 0 ? {} : { apiKey: keyValue },
   }
+  useEffect(() => {
+    if (onProbeChange === undefined) return
+    const { settingsNs: probeNs, ...request } = probe
+    onProbeChange({ settingsNs: probeNs, request })
+  }, [adapterNs, keyValue, onProbeChange, probeApi, probeBaseURL, props.provider])
   /**
    * The write for this card, or a failure message. Every edit travels as
    * path ops against the STORED section: the draft comes from the redacted
@@ -416,13 +429,16 @@ export function ProviderEditor(props: ProviderEditorProps): ReactNode {
   // No hint accompanies a saved key, a typed draft, or a staged removal: `credentials.describe` reports
   // only the source in effect, so the environment status behind the saved key is unknown until Apply.
   // The hint reports the environment fallback, or a removal that completed before its settings write failed.
-  const credentialHint = props.credentialRequired === true || keyText.length > 0
-    ? undefined
-    : keyRemoval !== undefined ? keyRemoval.removed === true ? t('keyRemoveApplied') : undefined
-      : keyHint === undefined || savedCredential ? undefined
-        : t(detectedRef === undefined ? missingRefs ? 'keyFallbackMissing' : 'keyFallbackUnchecked'
-          : detectedVisibleRef === undefined ? 'keyFallbackDetectedHidden' : 'keyFallbackDetected')
-          .replace('{hint}', () => detectedVisibleRef ?? keyHint)
+  const resolveCredentialHint = (): string | undefined => {
+    if (props.credentialRequired === true || keyText.length > 0) return undefined
+    if (keyRemoval !== undefined) return keyRemoval.removed === true ? t('keyRemoveApplied') : undefined
+    if (keyHint === undefined || savedCredential || (props.preset?.keyless === true && detectedRef === undefined)) return undefined
+    let templateKey: keyof typeof en = 'keyFallbackDetected'
+    if (detectedRef === undefined) templateKey = missingRefs ? 'keyFallbackMissing' : 'keyFallbackUnchecked'
+    else if (detectedVisibleRef === undefined) templateKey = 'keyFallbackDetectedHidden'
+    return t(templateKey).replace('{hint}', () => detectedVisibleRef ?? keyHint)
+  }
+  const credentialHint = resolveCredentialHint()
   const keyHelp = visibleRefs.length === 0
     ? undefined
     : t('keyHelp').replace('{env}', () => visibleRefs.join(' / '))
@@ -514,13 +530,116 @@ export function ProviderEditor(props: ProviderEditorProps): ReactNode {
       },
       onReset: () => { setDraft(current => schema.deletePath(current, ['models'])) },
     }
+    const activeRegionUrl = probeBaseURL ?? props.preset?.defaultBaseURL
+    let modelsEditorNode: ReactNode
+    if (family === 'deepseek') {
+      modelsEditorNode = (
+        <DeepSeekModelsEditor
+          {...catalogProps}
+          defaultContextWindow={typeof defaultContextWindow === 'number' ? defaultContextWindow : undefined}
+          defaultMaxTokens={typeof defaultMaxTokens === 'number' ? defaultMaxTokens : undefined}
+        />
+      )
+    } else if (family === 'magpie') {
+      modelsEditorNode = (
+        <div className={styles['field']}>
+          <span className={styles['fieldLabel']}>{t('magpieLiveModels')}</span>
+          <div>
+            <button
+              type="button"
+              className={styles['secondaryButton']}
+              disabled={magpieDiscovering}
+              onClick={() => {
+                setMagpieDiscovering(true)
+                setMagpieDiscoveryError(undefined)
+                const { settingsNs: probeNs, ...probeRequest } = probe
+                void operations.discoverModels(probeNs, probeRequest).then((result) => {
+                  if (result.kind === 'found') {
+                    setMagpieModels(result.models)
+                  } else {
+                    setMagpieDiscoveryError(result.message)
+                  }
+                }).finally(() => {
+                  setMagpieDiscovering(false)
+                })
+              }}
+            >
+              {t(magpieDiscovering ? 'fetching' : 'fetchModels')}
+            </button>
+          </div>
+          {magpieDiscoveryError !== undefined
+            && <p className={styles['error']} role="alert">{magpieDiscoveryError}</p>}
+          {magpieModels !== undefined && magpieModels.length > 0
+            ? (
+              <div className={styles['discoveredList']}>
+                {magpieModels.map(model => (
+                  <span key={model.id} className={styles['discoveredChip']}>{model.name ?? model.id}</span>
+                ))}
+              </div>
+            )
+            : <p className={styles['advancedHint']}>{t('magpieNoModelsYet')}</p>}
+        </div>
+      )
+    } else {
+      modelsEditorNode = (
+        <ModelListEditor
+          {...catalogProps}
+          catalogProvider={props.declared === true ? undefined : props.provider}
+          reasoningLevels={reasoning.levels}
+          reasoningLevelsOnly={reasoning.levelsOnly}
+          defaultInput={Array.isArray(defaultInput) ? defaultInput : undefined}
+          probe={probe}
+          probeBlocked={keyRemoval !== undefined ? 'keyRemovePending' : shownKeyFailure}
+          operations={operations}
+          onBusyChange={setListBusy}
+        />
+      )
+    }
     return (
       <>
+        {props.preset?.ollamaQuickStart === true
+          && (
+            <div className={styles['infoBanner']}>
+              <p className={styles['infoBannerTitle']}>{t('ollamaQuickStartTitle')}</p>
+              <p className={styles['infoBannerBody']}>{t('ollamaQuickStartBody')}</p>
+            </div>
+          )}
+        {props.preset?.regions !== undefined && props.credentialOnly !== true
+          && (
+            <div className={styles['field']}>
+              <span className={styles['fieldLabel']}>{t('moonshotRegion')}</span>
+              <div className={styles['regionRow']}>
+                {props.preset.regions.map(region => (
+                  <button
+                    key={region.id}
+                    type="button"
+                    className={styles['regionButton']}
+                    data-selected={activeRegionUrl === region.baseURL ? 'true' : undefined}
+                    disabled={disabled}
+                    onClick={() => { setField('baseURL', region.baseURL) }}
+                  >
+                    {t(region.labelKey)}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         {!keylessNativeAuth
           && <div className={styles['field']}>
             <span className={styles['fieldLabel']}>
               {t('keyInput')}
               {authHelp}
+              {props.preset?.apiKeyUrl !== undefined
+                && (
+                  <a
+                    className={styles['externalLink']}
+                    href={props.preset.apiKeyUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    {t('getApiKeyFrom')}
+                  </a>
+                )}
             </span>
             <ApiKeyInput
               t={t}
@@ -542,6 +661,8 @@ export function ProviderEditor(props: ProviderEditorProps): ReactNode {
               onChange={changeKey}
             />
             {credentialHint !== undefined && <p id={`${props.provider}-credential-hint`} className={styles[keyRemoval !== undefined || missingRefs ? 'notice' : detectedRef === undefined ? 'advancedHint' : 'savedNotice']}>{credentialHint}</p>}
+            {props.preset?.keyless === true && (props.provider === 'magpie' || family === 'magpie') && credentialHint === undefined && shownKeyFailure === undefined
+              && <p className={styles['advancedHint']}>{t('magpieKeyOptional')}</p>}
             {/* A key the protocol requires is a requirement still to meet, and a fault once a save was refused for it. */}
             {shownKeyFailure !== undefined
               && <p className={styles[keyRequirementQuiet ? 'advancedHint' : 'error']}>{t(shownKeyFailure)}</p>}
@@ -552,31 +673,7 @@ export function ProviderEditor(props: ProviderEditorProps): ReactNode {
               {/* Both families edit the same rows through the same contract; only
                   the extras differ — DeepSeek's inherited capacities, pi-ai's
                   endpoint interrogation. */}
-              {family === 'deepseek'
-                ? (
-                  <DeepSeekModelsEditor
-                    {...catalogProps}
-                    defaultContextWindow={typeof defaultContextWindow === 'number'
-                      ? defaultContextWindow
-                      : undefined}
-                    defaultMaxTokens={typeof defaultMaxTokens === 'number' ? defaultMaxTokens : undefined}
-                  />
-                )
-                : family === 'magpie'
-                  ? null
-                  : (
-                    <ModelListEditor
-                      {...catalogProps}
-                      catalogProvider={props.declared === true ? undefined : props.provider}
-                      reasoningLevels={reasoning.levels}
-                      reasoningLevelsOnly={reasoning.levelsOnly}
-                      defaultInput={Array.isArray(defaultInput) ? defaultInput : undefined}
-                      probe={probe}
-                      probeBlocked={keyRemoval !== undefined ? 'keyRemovePending' : shownKeyFailure}
-                      operations={operations}
-                      onBusyChange={setListBusy}
-                    />
-                  )}
+              {modelsEditorNode}
               <FoldSection title={t('customized')} open={customizedOpen} onToggle={setCustomizedOpen}>
                 {/* The name and the protocol are the create card's two remaining
                     profile fields; a route the adapter ships defaults both from

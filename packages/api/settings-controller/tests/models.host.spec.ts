@@ -245,4 +245,16 @@ describe('models initializeDefaultModel', () => {
       code: 'models/provider-models-unavailable', details: { provider: 'deepseek-account' },
     })
   })
+
+  it('falls back catalog default to the first routable provider when the configured default provider is unmounted', async () => {
+    const { ctx, models } = await boot()
+    ctx.llm.registerAdapter(['magpie'], new CatalogAdapter('Magpie', [
+      { provider: 'magpie', id: 'auto/glm-5.3', name: 'GLM 5.3' },
+    ]))
+    try {
+      const catalog = await models.catalog()
+      expect(catalog.default).toEqual({ provider: 'magpie', model: 'auto/glm-5.3' })
+      expect(catalog.routableProviders).toEqual(['magpie'])
+    } finally { await ctx.fiber.dispose() }
+  })
 })

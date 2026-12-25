@@ -158,4 +158,30 @@ describe('@deepseek-ai/dsh-llm-magpie', () => {
       await ctx.fiber.dispose()
     }
   })
+
+  it('respects enabled: false and yields cleanly when magpie is already claimed elsewhere', async () => {
+    const ctxDisabled = new Context()
+    await ctxDisabled.plugin(LlmRuntime)
+    await ctxDisabled.plugin(llmMagpiePlugin, { enabled: false })
+    try {
+      expect(ctxDisabled.llm.listProviders()).toEqual([])
+      expect(ctxDisabled.llm.listConfigurableProviders().map(entry => entry.provider)).toEqual(['magpie'])
+    } finally {
+      await ctxDisabled.fiber.dispose()
+    }
+
+    const ctxClaimed = new Context()
+    await ctxClaimed.plugin(LlmRuntime)
+    const disposeOtherDir = ctxClaimed.llm.registerConfigurableProviders([
+      { provider: 'magpie', displayName: 'magpie', settingsNs: 'llm-pi-ai', settingsPath: ['providers', 'magpie'] },
+    ])
+    await ctxClaimed.plugin(llmMagpiePlugin, {})
+    try {
+      expect(ctxClaimed.llm.listConfigurableProviders().filter(entry => entry.provider === 'magpie')).toHaveLength(1)
+      expect(ctxClaimed.llm.listProviders()).toEqual([])
+    } finally {
+      disposeOtherDir()
+      await ctxClaimed.fiber.dispose()
+    }
+  })
 })

@@ -42,11 +42,12 @@ export function createModelListingCache<C extends ListingCredentialInput>(
  * @param ctx - provider plugin lifetime with the LLM registry injected.
  * @param provider - exact route owned by this plugin.
  * @param dependencies - provider-owned discovery, credential, and configuration callbacks.
+ * @returns disposer withdrawing the adapter registration and volatile listener.
  */
 export function registerDeepSeekProvider<C extends DeepSeekConnectionOptions>(
   ctx: Context, provider: string, dependencies: Pick<DeepSeekAdapterOptions<C>,
-  'options' | 'resolveAuth' | 'missingCredential' | 'providerName' | 'discoverModels' | 'connect' | 'admit'>): void {
-  ctx.inject(['settings'], (child) => { child.effect(() => child.settings.configure({ auto: false }, ctx.fiber)) })
+  'options' | 'resolveAuth' | 'missingCredential' | 'providerName' | 'discoverModels' | 'connect' | 'admit'>): () => void {
+  const disposeSettings = ctx.inject(['settings'], (child) => { child.effect(() => child.settings.configure({ auto: false }, ctx.fiber)) })
   let userId: AnonymousUserId | undefined
   // These conditions repeat on every request of a route; log each first occurrence only.
   const degradedReplays = new Set<string>()
@@ -83,7 +84,7 @@ export function registerDeepSeekProvider<C extends DeepSeekConnectionOptions>(
   })
   const registration = ctx.llm.registerAdapter([provider], adapter)
   let registeredPolicy = dependencies.options().retryPolicy
-  ctx.on('loader/volatile-update', () => {
+  const disposeVolatile = ctx.on('loader/volatile-update', () => {
     let policy: typeof registeredPolicy
     try { policy = dependencies.options().retryPolicy }
     catch (error) { ctx.logger.warn(error); return }
@@ -91,4 +92,9 @@ export function registerDeepSeekProvider<C extends DeepSeekConnectionOptions>(
     registration.replace([provider])
     registeredPolicy = policy
   })
+  return () => {
+    disposeVolatile()
+    registration()
+    void disposeSettings.dispose()
+  }
 }

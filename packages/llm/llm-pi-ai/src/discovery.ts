@@ -11,6 +11,7 @@ import { INVALID_CREDENTIAL_CODE, LlmError } from '@deepseek-ai/dsh-llm'
 import type { LlmDiscoveredModel, LlmModelDiscoveryOperation } from '@deepseek-ai/dsh-llm'
 import { attributionHeaders } from '@deepseek-ai/dsh-llm'
 import { catalogModels } from './catalog.ts'
+import { atMagpieGateway, MAGPIE_LOCAL_PLACEHOLDER_KEY } from './magpie.ts'
 
 /**
  * Protocols whose model listing this module can read. OpenAI protocols use
@@ -348,7 +349,10 @@ export async function discoverModels(
   // stored credential it supersedes. A route may still authenticate through a
   // deployment-owned Authorization header when neither key exists.
   const stored = storedProfile?.()
-  const supplied = request.apiKey ?? await stored?.resolveApiKey()
+  const rawSupplied = request.apiKey ?? await stored?.resolveApiKey()
+  const supplied = rawSupplied === undefined && atMagpieGateway(request.baseURL)
+    ? MAGPIE_LOCAL_PLACEHOLDER_KEY
+    : rawSupplied
   const apiKey = supplied === undefined ? undefined : usableProbeKey(supplied)
   let response: Response
   try {

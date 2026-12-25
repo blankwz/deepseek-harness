@@ -387,6 +387,26 @@ export const CAPABILITY_CATALOG: readonly CapabilityNodeDef[] = [
       labelEn: 'Open Model Settings',
     },
   },
+  {
+    id: 'orch-acp-provider',
+    domainId: 'orchestration',
+    tier: 2,
+    origin: 'custom',
+    titleZh: 'ACP 外部供应商控制器',
+    titleEn: 'ACP External Provider Controller',
+    summaryZh: '借鉴 Lody 的 ACP 控制模式，通过语义配置探测、按模型缓存与双通道水位切换（set_config_option + legacy set_model），统一接管 Claude、Codex、Kimi、Antigravity 等外部 ACP Agent CLI 作为模型供应商。',
+    summaryEn: 'Lody-inspired ACP provider controller with semantic capability probing, per-model config option caching, watermarked set_config_option/set_model switching, and _meta.lody.sessionConfig injection for external ACP agent CLIs.',
+    pluginMatchers: ['@deepseek-ai/dsh-llm-acp-provider', 'llm-acp-provider'],
+    displayPlugins: ['@deepseek-ai/dsh-llm-acp-provider'],
+    requires: ['orch-agent-loop'],
+    benchmarkRefs: ['Lody', 'Agent Client Protocol', 'Zed ACP'],
+    jumpTarget: {
+      kind: 'panel',
+      panelId: 'settings',
+      labelZh: '打开模型设置',
+      labelEn: 'Open Model Settings',
+    },
+  },
 
   // ── 2. Computer Use & Execution ───────────────────────────────────────────
   {

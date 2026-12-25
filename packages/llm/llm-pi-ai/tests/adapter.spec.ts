@@ -1550,3 +1550,33 @@ it.each([
   expect(JSON.stringify(server.requests[0])).toContain(`${expected.width}x${expected.height}`)
   expect(ref).toMatchObject({ width: 1146, height: 3657 })
 })
+
+it('excludes disabled profiles from listProviders while retaining their directory entry and supports keyless local Magpie gateways', async () => {
+  const server = await mockServer([{ events: textEvents }])
+  const ctx = new Context()
+  onTestFinished(() => ctx.fiber.dispose())
+  await ctx.plugin(LlmRuntime)
+  await ctx.plugin(LlmPiAi, {
+    providers: {
+      openai: { enabled: false },
+      magpie: {
+        api: 'openai-completions',
+        apiKeyEnv: 'MAGPIE_GATEWAY_KEY',
+        baseURL: server.url,
+        models: [{ id: 'gpt-4o', name: 'GPT-4o' }],
+      },
+    },
+  })
+  expect(ctx.llm.listProviders()).toEqual([{ id: 'magpie', name: 'magpie' }])
+  expect(ctx.llm.listConfigurableProviders().some(entry => entry.provider === 'openai')).toBe(true)
+
+  const prepared = await ctx.llm.prepareCall({ provider: 'magpie', model: 'gpt-4o' })
+  const chunks: unknown[] = []
+  for await (const chunk of prepared.stream({
+    provider: 'magpie',
+    model: 'gpt-4o',
+    messages: [createUserMessage({ content: [{ type: 'text', text: 'ping' }], source: { kind: 'user' } })],
+  })) chunks.push(chunk)
+  expect(chunks.at(-1)).toMatchObject({ type: 'finish', reason: { kind: 'stop' } })
+  expect(server.headers[0]?.authorization).toBe('Bearer magpie-dsh')
+})

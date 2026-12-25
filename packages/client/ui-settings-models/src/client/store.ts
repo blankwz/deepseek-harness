@@ -114,6 +114,8 @@ export interface ProviderRow {
   entry: ProviderDirectoryEntry
   /** Whether any layer configures this provider (its profile resolves). */
   configured: boolean
+  /** Whether the provider route is enabled in config (`enabled !== false`). */
+  enabled?: boolean | undefined
   /** Whether the user layer alone carries the profile (removal restores the base). */
   removable: boolean
   /** Namespace of the adapter that serves the route (see {@link adapterNsOf}). */
@@ -295,6 +297,7 @@ export class ModelsSettingsStore {
       return {
         entry,
         configured,
+        enabled: enabledOf(namespace, entry.settingsPath, this.schema),
         removable,
         adapterNs: namespace === undefined ? entry.settingsNs : adapterNsOf(namespace, namespaces.get(PI_AI_ADAPTER_NS), this.schema),
         apiKeyEnv: entry.provider === 'deepseek-account' ? undefined : apiKeyEnvOf(namespace, entry.settingsPath, this.schema),
@@ -365,6 +368,17 @@ export class ModelsSettingsStore {
   }
 }
 
+function enabledOf(
+  namespace: SettingsNamespaceView | undefined,
+  path: readonly string[],
+  schema: SettingsSchemaOperations,
+): boolean {
+  if (namespace === undefined) return true
+  const raw = path.length === 0 ? namespace.value : schema.getPath(namespace.value, path)
+  if (typeof raw !== 'object' || raw === null) return true
+  return Reflect.get(raw, 'enabled') !== false
+}
+
 /**
  * Whether a joined row can serve model requests as it stands: the route is
  * registered with the adapter registry, and whatever credential its resolved
@@ -376,7 +390,7 @@ export class ModelsSettingsStore {
  * @returns whether the user already has this provider to talk to.
  */
 export function providerUsable(row: ProviderRow): boolean {
-  if (!row.entry.active) return false
+  if (row.enabled === false || !row.entry.active) return false
   if (row.entry.provider === 'deepseek-account') return row.accountAvailable === true
   if (row.apiKeyEnv === undefined) return true
   return row.credential?.configured === true

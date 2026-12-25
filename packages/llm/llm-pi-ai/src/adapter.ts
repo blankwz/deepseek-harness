@@ -44,7 +44,8 @@ import type {
 import type { AttachmentStore, ImageAttachmentRef } from '@deepseek-ai/dsh-attachment'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import { idleWatchdog, timeoutOf } from '@deepseek-ai/dsh-timeout'
-import type { ResolvedPiAiProviderProfile } from './config.ts'
+import { resolveProfiles } from './config.ts'
+import type { PiAiProviderProfile, ResolvedPiAiProviderProfile } from './config.ts'
 import { requestImageTarget, toPiContext } from './context.ts'
 import { resolveImageRequestBudget } from './image-policy.ts'
 import { conversationUpdates, createModels, getSupportedThinkingLevels } from './models.ts'
@@ -279,6 +280,19 @@ function requestHeaders(
  * restart; model descriptors come from the collection those profiles built.
  */
 export class PiAiAdapter extends LlmAdapter {
+  /**
+   * Resolve and validate dynamic provider profiles for adapter extensions (for example `llm-magpie`).
+   * @param providers - Configured provider profiles keyed by route.
+   * @param validation - `'strict'` fails invalid profiles immediately; `'deferred'` captures diagnostics per profile.
+   * @returns Validated profiles keyed by route.
+   */
+  static resolveProfiles(
+    providers: Readonly<Record<string, PiAiProviderProfile>> | undefined,
+    validation: 'strict' | 'deferred' = 'strict',
+  ): Map<string, ResolvedPiAiProviderProfile> {
+    return resolveProfiles(providers, validation)
+  }
+
   private snapshot: PiAiSnapshot | undefined
 
   constructor(private readonly config: PiAiAdapterOptions) {

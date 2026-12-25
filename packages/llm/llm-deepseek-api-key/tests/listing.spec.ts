@@ -208,3 +208,18 @@ it.each([undefined, null])('notifies an idle client when a badge is replaced and
   expect(changed).toHaveBeenCalledTimes(3)
   expect((await ctx.llm.listModels('deepseek-official'))[0]).not.toHaveProperty('badge')
 })
+
+it('toggles the live deepseek-official route and auth connection via enabled while keeping its directory entry', async () => {
+  const { ctx } = await host()
+  await ctx.plugin(DeepSeekAuth)
+  const live = await liveConfig(ctx, ApiKey, { enabled: false })
+  expect(ctx.llm.listProviders()).toEqual([])
+  expect(ctx.deepseekAuth.routeKind('deepseek-official')).toBeUndefined()
+  expect(ctx.llm.listConfigurableProviders().map(entry => entry.provider)).toEqual(['deepseek-official'])
+  await live.update({ enabled: true })
+  expect(ctx.llm.listProviders().map(p => p.id)).toEqual(['deepseek-official'])
+  expect(ctx.deepseekAuth.routeKind('deepseek-official')).toBe('api-key')
+  await live.update({ enabled: false })
+  expect(ctx.llm.listProviders()).toEqual([])
+  expect(ctx.deepseekAuth.routeKind('deepseek-official')).toBeUndefined()
+})

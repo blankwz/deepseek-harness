@@ -342,6 +342,7 @@
     { "path": "./packages/llm/llm-deepseek-account" },
     { "path": "./packages/llm/llm-pi-ai" },
     { "path": "./packages/llm/llm-magpie" },
+    { "path": "./packages/llm/llm-acp-provider" },
     { "path": "./packages/experimental/llm-mock" },
     { "path": "./packages/shell/bash-local" },
     { "path": "./packages/shell/shell-env" },

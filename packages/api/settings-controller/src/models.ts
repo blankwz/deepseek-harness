@@ -63,8 +63,17 @@ async function buildModelCatalog(ctx: Context): Promise<ModelCatalog> {
   }))
   const groups = catalog.flatMap(item => item.kind === 'group' ? [item.group] : [])
     .filter(group => group.models.length > 0)
+  const firstGroup = groups[0]
+  const firstModel = firstGroup?.models[0]
+  const hasDefaultProvider = groups.some(group => group.id === defaultSelection.provider)
+  const resolvedDefault = hasDefaultProvider || firstGroup === undefined || firstModel === undefined
+    ? { ...defaultSelection }
+    : {
+        provider: firstGroup.id,
+        model: firstModel.id,
+      }
   return {
-    default: { ...defaultSelection },
+    default: resolvedDefault,
     routableProviders: groups.map(group => group.id),
     groups,
     failures: catalog.flatMap(item => item.kind === 'failure' ? [item.failure] : []),

@@ -14,14 +14,17 @@ import type {
 /** Origin of the official API, the only endpoint whose `/models` listing this route follows. */
 const OFFICIAL_ORIGIN = new URL(PUBLIC_BASE_URL).origin
 
-/** Messages configuration with a per-request API-key reference. */
+/** Messages configuration with a per-request API-key reference and runtime enable switch. */
 export interface Config extends ProtocolConfig, ModelListingConfig {
+  /** Whether the official DeepSeek route is active in `ctx.llm`; defaults to `true`. */
+  enabled: Volatile<boolean>
   /** Credential reference resolved per request; defaults to DEEPSEEK_API_KEY. */
   apiKeyEnv: Volatile<string>
 }
 export const Config = z.object({
   ...deepSeekConfigFields,
   ...modelListingConfigFields,
+  enabled: z.boolean().default(true).volatile(),
   apiKeyEnv: z.string().role('credential-ref').default('DEEPSEEK_API_KEY').volatile(),
 })
 /** Plain deployment inputs for the API-key provider. */

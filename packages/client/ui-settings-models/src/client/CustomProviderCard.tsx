@@ -8,6 +8,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { ChangeEvent, ReactNode } from 'react'
 import type { JsonValue } from '@deepseek-ai/dsh-util-values'
+import type { LlmModelDiscoveryRequest } from '@deepseek-ai/dsh-api-remotes/client'
+import type { ProviderCatalogPreset } from './provider-catalog.tsx'
 import { apiKeyFailure } from './apiKey.ts'
 import { ApiKeyInput } from './ApiKeyInput.tsx'
 import { EditorFooter } from './EditorFooter.tsx'
@@ -78,6 +80,16 @@ export interface CustomProviderCardProps {
   t: (key: keyof typeof en) => string
   /** Disable writes (read-only settings provider). */
   readOnly: boolean
+  /** Optional Alma preset template initializing route, URL, protocol, and starter models. */
+  preset?: ProviderCatalogPreset
+  /** Hide the provider ID textbox when editing a fixed preset identity. */
+  hideRouteField?: boolean
+  /** Submit button copy override when instantiating a sidebar preset. */
+  submitLabelKey?: ModelsKey
+  /** Busy button copy override when instantiating a sidebar preset. */
+  submitBusyLabelKey?: ModelsKey
+  /** Notified whenever the draft endpoint or typed API key changes for connection testing. */
+  onProbeChange?: (probe: { readonly settingsNs: string; readonly request: LlmModelDiscoveryRequest }) => void
   /** Close the card; `changed` reports whether a provider was created. */
   onClose: (changed: boolean) => void
   /**
@@ -93,15 +105,17 @@ export interface CustomProviderCardProps {
  * @returns the creation card.
  */
 export function CustomProviderCard(props: CustomProviderCardProps): ReactNode {
-  const { taken, protocols, reasoningLevels, operations, t, onBusyChange, onClose } = props
+  const { taken, protocols, reasoningLevels, operations, preset, t, onBusyChange, onClose, onProbeChange } = props
   // The write is checked against the revision on which this draft was opened.
   const [openedAt] = useState(() => props.revision)
-  const [route, setRoute] = useState('')
-  const [displayName, setDisplayName] = useState('')
-  const [baseURL, setBaseURL] = useState('')
-  const [protocol, setProtocol] = useState(protocols[0] ?? '')
+  const [route, setRoute] = useState(() => preset?.id ?? '')
+  const [displayName, setDisplayName] = useState(() => preset?.displayName ?? '')
+  const [baseURL, setBaseURL] = useState(() => preset?.defaultBaseURL ?? '')
+  const [protocol, setProtocol] = useState(() => preset?.defaultApi ?? protocols[0] ?? '')
   const [keyDraft, setKeyDraft] = useState('')
-  const [models, setModels] = useState<readonly ModelDraft[]>([])
+  const [models, setModels] = useState<readonly ModelDraft[]>(
+    () => (preset?.starterModels ?? []).map(model => ({ id: model.id, name: model.name })),
+  )
   const [busy, setBusy] = useState(false)
   const [listBusy, setListBusy] = useState(false)
   useEffect(() => { onBusyChange?.(busy || listBusy) }, [busy, listBusy, onBusyChange])
@@ -137,6 +151,17 @@ export function CustomProviderCard(props: CustomProviderCardProps): ReactNode {
   // string, which the create path reads as "no key supplied" — a route may
   // legitimately authenticate through the provider's own ambient discovery.
   const keyValue = keyDraft.trim()
+  useEffect(() => {
+    if (onProbeChange === undefined) return
+    onProbeChange({
+      settingsNs: NS,
+      request: {
+        ...normalizedBaseURL.length > 0 ? { baseURL: normalizedBaseURL } : {},
+        ...protocol.length > 0 ? { api: protocol } : {},
+        ...keyValue.length > 0 ? { apiKey: keyValue } : {},
+      },
+    })
+  }, [keyValue, normalizedBaseURL, onProbeChange, protocol])
   /** The requirements a blank or untouched field leaves unmet, which only a refused create reports. */
   const unmet = new Set<Requirement>([
     ...route.length === 0 ? ['route' as const] : [],
@@ -161,6 +186,7 @@ export function CustomProviderCard(props: CustomProviderCardProps): ReactNode {
         // key left blank keeps its provider-native auth path (a credential
         // chain, ADC) instead of resolving a reference nothing ever sets.
         ...storesKey ? { apiKeyEnv: keyRef } : {},
+        ...preset === undefined ? {} : { enabled: true },
         api: protocol,
         baseURL: normalizedBaseURL,
         models: models.map(model => ({ ...model })),
@@ -217,10 +243,14 @@ export function CustomProviderCard(props: CustomProviderCardProps): ReactNode {
     else setRefused({ attempt: refused.attempt + 1, unmet })
   }, [create, ready, refused.attempt, unmet])
 
-  return (
-    <div ref={card} className={styles['editor']} data-footer-note={failure !== undefined || undefined}>
-      {/* The two names of the route sit side by side, as do the protocol and
-          the endpoint whose example it decides; a narrow card stacks each pair. */}
+  let routeError: ReactNode = <p className={styles['advancedHint']}>{t('customRouteHint')}</p>
+  if (routeInvalid || routeTaken || reported('route')) {
+    routeError = <p className={styles['error']}>{t(routeTaken ? 'customRouteTaken' : 'customRouteInvalid')}</p>
+  }
+
+  let identityFields: ReactNode = null
+  if (props.hideRouteField !== true) {
+    identityFields = (
       <div className={styles['fieldPair']}>
         <div className={styles['field']}>
           <span className={styles['fieldLabel']}>{t('customRoute')}</span>
@@ -234,12 +264,7 @@ export function CustomProviderCard(props: CustomProviderCardProps): ReactNode {
             disabled={profileDisabled}
             onChange={(event) => { setRoute(event.target.value) }}
           />
-          {/* A rejected id reads as a fault, not as guidance — the same split the
-              key field below already makes between its failure and its hint. A
-              blank id is no valid id, so a refused create reports it in the same words. */}
-          {routeInvalid || routeTaken || reported('route')
-            ? <p className={styles['error']}>{t(routeTaken ? 'customRouteTaken' : 'customRouteInvalid')}</p>
-            : <p className={styles['advancedHint']}>{t('customRouteHint')}</p>}
+          {routeError}
         </div>
         <div className={styles['field']}>
           <span className={styles['fieldLabel']}>{t('customDisplayName')}</span>
@@ -254,6 +279,23 @@ export function CustomProviderCard(props: CustomProviderCardProps): ReactNode {
           />
         </div>
       </div>
+    )
+  }
+
+  return (
+    <div ref={card} className={styles['editor']} data-footer-note={failure !== undefined || undefined}>
+      {preset?.ollamaQuickStart === true
+        && (
+          <div className={styles['infoBanner']}>
+            <p className={styles['infoBannerTitle']}>{t('ollamaQuickStartTitle')}</p>
+            <p className={styles['infoBannerBody']}>{t('ollamaQuickStartBody')}</p>
+          </div>
+        )}
+      {preset !== undefined
+        && <p className={styles['advancedHint']}>{t('presetCreateHint')}</p>}
+      {/* The two names of the route sit side by side, as do the protocol and
+          the endpoint whose example it decides; a narrow card stacks each pair. */}
+      {identityFields}
       <div className={styles['fieldPair']}>
         <div className={styles['field']}>
           <span className={styles['fieldLabel']}>{t('customApi')}</span>
@@ -285,7 +327,20 @@ export function CustomProviderCard(props: CustomProviderCardProps): ReactNode {
         </div>
       </div>
       <div className={styles['field']}>
-        <span className={styles['fieldLabel']}>{t('keyInput')}</span>
+        <span className={styles['fieldLabel']}>
+          {t('keyInput')}
+          {preset?.apiKeyUrl !== undefined
+            && (
+              <a
+                className={styles['externalLink']}
+                href={preset.apiKeyUrl}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {t('getApiKeyFrom')}
+              </a>
+            )}
+        </span>
         <ApiKeyInput
           t={t}
           value={keyDraft}
@@ -296,6 +351,9 @@ export function CustomProviderCard(props: CustomProviderCardProps): ReactNode {
           disabled={disabled}
           onChange={onKeyChange}
         />
+        {preset?.keyless === true && preset.id === 'magpie' && keyFailure === undefined
+          ? <p className={styles['advancedHint']}>{t('magpieKeyOptional')}</p>
+          : null}
         {/* A create card has no stored key to keep, so the blank case says
             what a blank field means here instead: this route may authenticate
             through the provider's own ambient discovery or OAuth. A key the
@@ -332,8 +390,8 @@ export function CustomProviderCard(props: CustomProviderCardProps): ReactNode {
         busy={busy}
         sticky
         submitDisabled={disabled}
-        submitLabelKey="create"
-        submitBusyLabelKey="creating"
+        submitLabelKey={props.submitLabelKey ?? 'create'}
+        submitBusyLabelKey={props.submitBusyLabelKey ?? 'creating'}
         onCancel={cancel}
         onSubmit={submit}
       >

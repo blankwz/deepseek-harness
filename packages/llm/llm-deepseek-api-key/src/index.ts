@@ -36,11 +36,6 @@ export function apply(ctx: Context, config: Config): void {
   const settingsNs = ctx.fiber.entry?.options.id ?? name
   const options = () => resolveAdapterOptions(plainOptions(config), launchEnvironmentOf(ctx))
   options()
-  // Every other DeepSeek consumer billed by the API key sends this route's key to this route's deployment.
-  ctx.effect(() => ctx.deepseekAuth.connect('api-key', PROVIDER, () => {
-    const connection = options()
-    return { baseURL: connection.baseURL, reference: connection.apiKeyEnv, owner: settingsNs }
-  }), 'llm-deepseek-api-key: API-key deployment')
   /**
    * The key `ctx.deepseekAuth` releases for `endpoint` from one configuration generation, in the header Messages
    * expects; `undefined` when none is configured or `endpoint` is outside the route's deployment. An unusable key fails
@@ -89,44 +84,69 @@ export function apply(ctx: Context, config: Config): void {
   ctx.llm.registerConfigurableProviders([
     { provider: PROVIDER, displayName: 'DeepSeek API', settingsNs, settingsPath: [] },
   ])
-  registerDeepSeekProvider<OfficialConnection>(ctx, PROVIDER, {
-    providerName: 'DeepSeek API',
-    options: () => {
+  let stopLiveRoute: (() => void) | undefined
+  const syncLiveRoute = (): void => {
+    const enabled = config.enabled.get() !== false
+    if (!enabled) {
+      stopLiveRoute?.()
+      stopLiveRoute = undefined
+      return
+    }
+    if (stopLiveRoute !== undefined) return
+    // Every other DeepSeek consumer billed by the API key sends this route's key to this route's deployment.
+    const disconnectAuth = ctx.deepseekAuth.connect('api-key', PROVIDER, () => {
       const connection = options()
-      return connectionOf(connection, connection.listing === undefined ? undefined : listings.current())
-    },
-    connect: async (signal) => {
-      const connection = options()
-      if (connection.listing === undefined) return connectionOf(connection, undefined)
-      let view: ListingView
-      try { view = await listings.view(connection.listing, signal) }
-      catch (error) {
-        if (signal?.aborted === true) throw error
-        // The cache keeps the previous credential's listing when this lookup fails, so gate nothing;
-        // `resolveAuth` reports the failure on the model request, after the turn records the prompt.
-        return connectionOf(connection, undefined)
-      }
-      return connectionOf(connection, view)
-    },
-    resolveAuth,
-    missingCredential,
-    admit: (connection, model) => { refuseListedModel(model, connection.refusals.get(model)) },
-    discoverModels: async (provider) => {
-      const connection = options()
-      if (connection.listing === undefined) {
-        if (await resolveAuth(connection, connection.baseURL) === undefined) return []
-        return connection.models.map(model => catalogModelInfo(provider, model))
-      }
-      const view = await listings.view(connection.listing)
-      if (!view.authenticated) return []
-      const { offered, badges } = connectionOf(connection, view)
-      return offered.map(model => catalogModelInfo(provider, model, badges.get(model.id)))
-    },
-  })
+      return { baseURL: connection.baseURL, reference: connection.apiKeyEnv, owner: settingsNs }
+    })
+    const unregisterProvider = registerDeepSeekProvider<OfficialConnection>(ctx, PROVIDER, {
+      providerName: 'DeepSeek API',
+      options: () => {
+        const connection = options()
+        return connectionOf(connection, connection.listing === undefined ? undefined : listings.current())
+      },
+      connect: async (signal) => {
+        const connection = options()
+        if (connection.listing === undefined) return connectionOf(connection, undefined)
+        let view: ListingView
+        try { view = await listings.view(connection.listing, signal) }
+        catch (error) {
+          if (signal?.aborted === true) throw error
+          // The cache keeps the previous credential's listing when this lookup fails, so gate nothing;
+          // `resolveAuth` reports the failure on the model request, after the turn records the prompt.
+          return connectionOf(connection, undefined)
+        }
+        return connectionOf(connection, view)
+      },
+      resolveAuth,
+      missingCredential,
+      admit: (connection, model) => { refuseListedModel(model, connection.refusals.get(model)) },
+      discoverModels: async (provider) => {
+        const connection = options()
+        if (connection.listing === undefined) {
+          if (await resolveAuth(connection, connection.baseURL) === undefined) return []
+          return connection.models.map(model => catalogModelInfo(provider, model))
+        }
+        const view = await listings.view(connection.listing)
+        if (!view.authenticated) return []
+        const { offered, badges } = connectionOf(connection, view)
+        return offered.map(model => catalogModelInfo(provider, model, badges.get(model.id)))
+      },
+    })
+    stopLiveRoute = () => {
+      unregisterProvider()
+      disconnectAuth()
+    }
+  }
+  ctx.effect(() => () => {
+    stopLiveRoute?.()
+    stopLiveRoute = undefined
+  }, 'llm-deepseek-api-key: active route teardown')
+  syncLiveRoute()
   // Starting or stopping to follow the listing discards it, so restoring the built-in
   // catalog after a customization reloads the listing on the next access.
   let following = options().listing !== undefined
   ctx.on('loader/volatile-update', () => {
+    syncLiveRoute()
     let next: boolean
     // The transport's own listener reports a configuration the adapter rejects.
     try { next = options().listing !== undefined }

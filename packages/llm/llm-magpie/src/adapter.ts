@@ -18,7 +18,7 @@ import type {
   ResolvedRetryPolicy,
   StreamChunk,
 } from '@deepseek-ai/dsh-llm'
-import { PiAiAdapter, resolveProfiles } from '@deepseek-ai/dsh-llm-pi-ai'
+import { PiAiAdapter } from '@deepseek-ai/dsh-llm-pi-ai'
 import type {
   PiAiAdapterOptions,
   PiAiModelProfile,
@@ -111,7 +111,7 @@ export class MagpieAdapter extends LlmAdapter {
       models: merged,
       ...opts.headers === undefined ? {} : { headers: { ...opts.headers } },
     }
-    this.cachedProfiles = resolveProfiles({ [MAGPIE_PROVIDER_ID]: profile }, 'deferred')
+    this.cachedProfiles = PiAiAdapter.resolveProfiles({ [MAGPIE_PROVIDER_ID]: profile }, 'deferred')
     this.profileCacheKey = key
     return this.cachedProfiles
   }

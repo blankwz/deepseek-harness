@@ -36,6 +36,8 @@ export type MagpieApiProtocol = 'openai-completions' | 'openai-responses' | 'ant
 
 /** Static configuration accepted by `@deepseek-ai/dsh-llm-magpie`. */
 export interface Options {
+  /** Whether the built-in Magpie route is active in `ctx.llm` (default `true`). */
+  enabled?: boolean
   /** Base URL of the Magpie gateway (default `http://127.0.0.1:3425/v1`, or `MAGPIE_BASE_URL` env). */
   baseURL?: string
   /** Display name shown by model pickers and settings surfaces (default `Magpie`). */
@@ -56,6 +58,7 @@ export interface Options {
 
 /** Reactive configuration handle supplied by Cordis. */
 export interface Config {
+  enabled: Volatile<boolean>
   baseURL: Volatile<string | undefined>
   displayName: Volatile<string | undefined>
   api: Volatile<MagpieApiProtocol | undefined>
@@ -68,6 +71,7 @@ export interface Config {
 
 /** Validated Schemastery schema for `@deepseek-ai/dsh-llm-magpie`. */
 export const Config = z.object({
+  enabled: z.boolean().default(true).volatile(),
   baseURL: z.string().description('Magpie gateway base URL (defaults to http://127.0.0.1:3425/v1 or MAGPIE_BASE_URL).').volatile(),
   displayName: z.string().description('Human-readable provider name shown in pickers and settings.').volatile(),
   api: z.union([
@@ -84,6 +88,7 @@ export const Config = z.object({
 
 /** Fully defaulted runtime options resolved for one operation. */
 export interface ResolvedMagpieOptions {
+  readonly enabled: boolean
   readonly baseURL: string
   readonly displayName: string
   readonly api: MagpieApiProtocol
@@ -101,13 +106,11 @@ export interface ResolvedMagpieOptions {
  * @returns validated and defaulted Magpie options.
  */
 export function resolveMagpieOptions(raw: Options, envBaseURL?: string): ResolvedMagpieOptions {
+  const enabled = raw.enabled ?? true
   const configuredUrl = raw.baseURL?.trim()
   const fallbackUrl = envBaseURL?.trim()
-  const baseURL = (configuredUrl && configuredUrl.length > 0)
-    ? configuredUrl.replace(/\/+$/, '')
-    : (fallbackUrl && fallbackUrl.length > 0)
-      ? fallbackUrl.replace(/\/+$/, '')
-      : DEFAULT_MAGPIE_BASE_URL
+  const selectedUrl = configuredUrl && configuredUrl.length > 0 ? configuredUrl : fallbackUrl
+  const baseURL = selectedUrl && selectedUrl.length > 0 ? selectedUrl.replace(/\/+$/, '') : DEFAULT_MAGPIE_BASE_URL
   const displayName = raw.displayName?.trim() || DEFAULT_MAGPIE_DISPLAY_NAME
   const api: MagpieApiProtocol = raw.api ?? DEFAULT_MAGPIE_API
   const apiKeyEnv = raw.apiKeyEnv?.trim() || undefined
@@ -118,6 +121,7 @@ export function resolveMagpieOptions(raw: Options, envBaseURL?: string): Resolve
     ? { ...raw.headers }
     : undefined
   return {
+    enabled,
     baseURL,
     displayName,
     api,

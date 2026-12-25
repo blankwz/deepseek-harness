@@ -24,6 +24,12 @@ import type { ModelLabelOwner, ModelMenuControls, ModelMenuPaneRef, ModelSelectI
 import css from './ModelSelect.module.css'
 import { TextSearchIndex } from '@deepseek-ai/dsh-util-text-search'
 import { orderModelProviders } from './provider-order.ts'
+import {
+  deriveEffectiveModelSelection,
+  resolveModelSwitchSelection,
+  sharedPerModelEffortMemory,
+  sharedRecentModelMemory,
+} from './selection-derivation.ts'
 
 /** Which pane the dropdown shows: the root menu, one drilled-in list, or a plugin-owned detail pane. */
 type Pane =
@@ -124,12 +130,16 @@ export function ModelSelect(
   const currentVisibleIndex = visibleModels.findIndex(model =>
     model.provider === state.current?.provider && model.model === state.current.model)
   const activeModelIndex = Math.min(highlightedIndex ?? Math.max(0, currentVisibleIndex), visibleModels.length - 1)
-  const selectedIndex = state.current === null
+  const effectiveSelection = deriveEffectiveModelSelection({
+    pendingEdit: state.pending,
+    serverCurrent: state.current,
+  })
+  const selectedIndex = effectiveSelection === null
     ? -1
-    : choices.findIndex(c => c.selection.provider === state.current?.provider && c.selection.model === state.current.model)
+    : choices.findIndex(c => c.selection.provider === effectiveSelection.provider && c.selection.model === effectiveSelection.model)
   const currentChoice = choices[selectedIndex]
   const reasoning = currentChoice?.model.reasoning
-  const effectiveEffort = state.current?.reasoningEffort ?? reasoning?.defaultEffort
+  const effectiveEffort = effectiveSelection?.reasoningEffort ?? reasoning?.defaultEffort
   const effortLabel = currentChoice === undefined
     ? undefined
     : reasoning === undefined
@@ -416,7 +426,17 @@ export function ModelSelect(
       closeAfterSelection()
       return
     }
-    submit(selection)
+    if (state.current !== null && state.current.reasoningEffort !== undefined) {
+      sharedPerModelEffortMemory.remember(state.current.provider, state.current.model, state.current.reasoningEffort)
+    }
+    const resolved = resolveModelSwitchSelection(
+      selection,
+      state.groups,
+      sharedPerModelEffortMemory.snapshot(),
+      OFF_HIDDEN_PROVIDERS,
+    )
+    sharedRecentModelMemory.record(resolved)
+    submit(resolved)
   }
 
   const chooseEffort = (effort: string | undefined): void => {
@@ -425,11 +445,13 @@ export function ModelSelect(
       closeAfterSelection()
       return
     }
+    sharedPerModelEffortMemory.remember(state.current.provider, state.current.model, effort)
     const selection: ModelSelection = {
       provider: state.current.provider,
       model: state.current.model,
       ...effort === undefined ? {} : { reasoningEffort: effort },
     }
+    sharedRecentModelMemory.record(selection)
     submit(selection)
   }
 

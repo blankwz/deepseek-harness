@@ -12,6 +12,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import { launchEnvironmentOf } from '@deepseek-ai/dsh-launch-environment'
 import { normalizeApiKey } from '@deepseek-ai/dsh-credentials'
 import type { ApiKeyRejection } from '@deepseek-ai/dsh-credentials'
+import { atMagpieGateway, MAGPIE_LOCAL_PLACEHOLDER_KEY } from './magpie.ts'
 import { INVALID_CREDENTIAL_CODE, LlmError, resolveImageAttachmentAccess } from '@deepseek-ai/dsh-llm'
 import type { AdapterRegistrationHandle, DirectoryRegistrationHandle, LlmConfigurableProvider } from '@deepseek-ai/dsh-llm'
 import type {} from '@deepseek-ai/dsh-fs'
@@ -33,7 +34,7 @@ export { PiAiAdapter } from './adapter.ts'
 export type { PiAiAdapterOptions } from './adapter.ts'
 export { authContextFrom, credentialStoreFrom } from './auth.ts'
 export type { PiAiRequestHeaderContext } from './types.ts'
-export { Config, resolveProfiles } from './config.ts'
+export { Config } from './config.ts'
 export type {
   Options,
   PiAiCompatProfile,
@@ -170,6 +171,9 @@ export function apply(ctx: Context, config: Config): void {
     return laid.routes
   }
   const profiles = (): ReadonlyMap<string, ResolvedPiAiProviderProfile> => routes().profiles
+  const activeProfiles = (): ReadonlyMap<string, ResolvedPiAiProviderProfile> => new Map(
+    [...profiles().entries()].filter(([, profile]) => profile.enabled !== false),
+  )
   ctx.on('internal/config', (fiber, next) => {
     const raw: unknown = next()
     if (fiber !== ctx.fiber) return raw
@@ -186,12 +190,15 @@ export function apply(ctx: Context, config: Config): void {
     profile: ResolvedPiAiProviderProfile,
   ): Promise<string | undefined> => {
     const ref = profile.apiKeyEnv
+    const isMagpieRoute = provider === 'magpie' || atMagpieGateway(profile.baseURL)
     // Only a profile that names no credential at all defers to pi-ai's
     // provider-native discovery. Once one is named, a miss must fail loud:
     // handing pi-ai `undefined` would let it pick up an unrelated ambient key
     // (OPENAI_API_KEY and friends), billing another tenant for a request the
     // deployment meant to authenticate differently.
-    if (ref === undefined) return undefined
+    if (ref === undefined) {
+      return isMagpieRoute ? MAGPIE_LOCAL_PLACEHOLDER_KEY : undefined
+    }
     const credentials = ctx.get('credentials')
     const hit = credentials !== undefined
       ? (await credentials.resolve(ref))?.value
@@ -211,6 +218,9 @@ export function apply(ctx: Context, config: Config): void {
       }
       throw new LlmError(`llm-pi-ai: the API key resolved from ${ref} ${defect[checked.reason]}`, INVALID_CREDENTIAL_CODE)
     }
+    if (isMagpieRoute) {
+      return MAGPIE_LOCAL_PLACEHOLDER_KEY
+    }
     throw new LlmError(
       `llm-pi-ai: no credential for provider route "${provider}"; its profile resolves ${ref}, which is not`
       + ` set — store ${ref} through the credentials service (the web Models page writes it) or export it,`
@@ -224,7 +234,7 @@ export function apply(ctx: Context, config: Config): void {
   // a configuration change causes, and a sign-in survives one.
   const auth = { credentials: credentialStoreFrom(ctx), authContext: authContextFrom(ctx) }
   const adapter = new PiAiAdapter({
-    profiles,
+    profiles: activeProfiles,
     resolveApiKey,
     auth,
     prepareHeaders: (request, headers) => ctx.waterfall('llm-pi-ai/request-headers', request, headers, () => headers),
@@ -302,7 +312,8 @@ export function apply(ctx: Context, config: Config): void {
   let registration: AdapterRegistrationHandle | undefined
   let registeredFacts: unknown
   const ensureRegistrationFacts = (): void => {
-    const facts = registrationFacts(profiles())
+    const active = activeProfiles()
+    const facts = registrationFacts(active)
     if (deepEqualJson(facts, registeredFacts)) return
     // The registry captures the route set and each route's retry policy at
     // registration, so a change to either must re-register. The swap is
@@ -310,7 +321,7 @@ export function apply(ctx: Context, config: Config): void {
     // conflicting route leaves the previous routes serving requests, and
     // `registeredFacts` only advances once the registry actually holds the
     // new set — so returning to a working configuration always re-applies.
-    const routes = [...profiles().keys()]
+    const routes = [...active.keys()]
     if (registration === undefined) {
       // Dormant bare mount: nothing is registered until a section or a
       // provider row supplies a profile, and without either it stays that way.

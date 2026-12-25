@@ -11,6 +11,10 @@ import type {} from '@deepseek-ai/dsh-settings'
 import type { Context } from '@deepseek-ai/cordis'
 import { credentialRef, normalizeApiKey } from '@deepseek-ai/dsh-credentials'
 import { launchEnvironmentOf } from '@deepseek-ai/dsh-launch-environment'
+import type {
+  AdapterRegistrationHandle,
+  DirectoryRegistrationHandle,
+} from '@deepseek-ai/dsh-llm'
 import { INVALID_CREDENTIAL_CODE, LlmError, resolveImageAttachmentAccess } from '@deepseek-ai/dsh-llm'
 import { authContextFrom, credentialStoreFrom } from '@deepseek-ai/dsh-llm-pi-ai'
 import { deepEqualJson } from '@deepseek-ai/dsh-util-values'
@@ -51,6 +55,7 @@ export const name = 'llm-magpie'
 export const inject = ['llm']
 
 function readPlainOptions(config: Config): Options {
+  const enabled = config.enabled.get()
   const baseURL = config.baseURL.get()
   const displayName = config.displayName.get()
   const api = config.api.get()
@@ -60,6 +65,7 @@ function readPlainOptions(config: Config): Options {
   const retryPolicy = config.retryPolicy.get()
   const headers = config.headers.get()
   return {
+    enabled,
     ...baseURL === undefined ? {} : { baseURL },
     ...displayName === undefined ? {} : { displayName },
     ...api === undefined ? {} : { api },
@@ -128,13 +134,71 @@ export function apply(ctx: Context, config: Config): void {
     }]
   }
 
-  let directoryFacts: unknown = buildDirectory()
-  const directory = ctx.llm.registerConfigurableProviders(buildDirectory())
-  const registration = ctx.llm.registerAdapter([MAGPIE_PROVIDER_ID], adapter)
-  let registrationFacts: unknown = {
-    displayName: currentOptions().displayName,
-    retryPolicy: currentOptions().retryPolicy,
+  let directory: DirectoryRegistrationHandle | undefined
+  let directoryFacts: unknown
+  let registration: AdapterRegistrationHandle | undefined
+  let registrationFacts: unknown
+
+  const claimedElsewhere = (): boolean => (
+    ctx.llm.listConfigurableProviders().some(entry => entry.provider === MAGPIE_PROVIDER_ID && entry.settingsNs !== settingsNs)
+    || (registration === undefined && ctx.llm.listProviders().some(provider => provider.id === MAGPIE_PROVIDER_ID))
+  )
+
+  let syncing = false
+
+  const syncRegistrations = (): void => {
+    if (syncing) return
+    syncing = true
+    try {
+      const opts = currentOptions()
+      if (claimedElsewhere()) {
+        // Another adapter (for example a `llm-pi-ai.providers.magpie` record written
+        // by the Magpie desktop connector) owns `magpie`; defer cleanly without colliding.
+        if (registration !== undefined) {
+          registration()
+          registration = undefined
+          registrationFacts = undefined
+        }
+        if (directory !== undefined) {
+          directory()
+          directory = undefined
+          directoryFacts = undefined
+        }
+        return
+      }
+      const nextDir = buildDirectory()
+      if (directory === undefined) {
+        directory = ctx.llm.registerConfigurableProviders(nextDir)
+        directoryFacts = nextDir
+      }
+      else if (!deepEqualJson(nextDir, directoryFacts)) {
+        directory.replace(nextDir)
+        directoryFacts = nextDir
+      }
+
+      const activeRoutes = opts.enabled ? [MAGPIE_PROVIDER_ID] : []
+      const nextReg = {
+        enabled: opts.enabled,
+        displayName: opts.displayName,
+        retryPolicy: opts.retryPolicy,
+      }
+      if (registration === undefined) {
+        if (activeRoutes.length > 0) {
+          registration = ctx.llm.registerAdapter(activeRoutes, adapter)
+          registrationFacts = nextReg
+        }
+      }
+      else if (!deepEqualJson(nextReg, registrationFacts)) {
+        registration.replace(activeRoutes)
+        registrationFacts = nextReg
+      }
+    }
+    finally {
+      syncing = false
+    }
   }
+
+  syncRegistrations()
 
   ctx.llm.registerModelDiscovery(settingsNs, async (request, signal) => {
     const opts = currentOptions()
@@ -154,18 +218,12 @@ export function apply(ctx: Context, config: Config): void {
     return models.map(toDiscoveredModel)
   })
 
+  ctx.on('llm/adapters-updated', () => {
+    syncRegistrations()
+  })
+
   ctx.on('loader/volatile-update', () => {
     adapter.invalidateCatalog()
-    const nextDir = buildDirectory()
-    if (!deepEqualJson(nextDir, directoryFacts)) {
-      directory.replace(nextDir)
-      directoryFacts = nextDir
-    }
-    const opts = currentOptions()
-    const nextReg = { displayName: opts.displayName, retryPolicy: opts.retryPolicy }
-    if (!deepEqualJson(nextReg, registrationFacts)) {
-      registration.replace([MAGPIE_PROVIDER_ID])
-      registrationFacts = nextReg
-    }
+    syncRegistrations()
   })
 }

@@ -144,6 +144,14 @@
     - id: llm-magpie
       name: '@deepseek-ai/dsh-llm-magpie'
 
+    # ACP external provider controller (inspired by Lody): mounts dormant with zero
+    # routes until `llm-acp-provider:` settings declare external ACP agent providers
+    # (e.g. claude, codex, kimi, antigravity, custom), with capability probing,
+    # per-model config option caching, watermarked set_config_option / legacy set_model
+    # switching, and _meta.lody.sessionConfig injection.
+    - id: llm-acp-provider
+      name: '@deepseek-ai/dsh-llm-acp-provider'
+
     - id: session-persistence-jsonl
       name: '@deepseek-ai/dsh-session-persistence-jsonl'
       config:

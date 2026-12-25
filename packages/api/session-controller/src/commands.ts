@@ -3,7 +3,7 @@
 import type { ProjectionHandle } from '@deepseek-ai/dsh-session-projection'
 import { continuationProjectionDefinition, type ContinuationState } from './continuation.ts'
 
-import { modelAvailable } from './catalog.ts'
+import { firstAvailableModel, modelAvailable } from './catalog.ts'
 import { randomUUID } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
 import { brandString } from '@deepseek-ai/dsh-brand'
@@ -150,6 +150,14 @@ export class SessionCommandController {
       this.rejectCreation(error)
     }
     const sessionId = created.agent.id
+    const currentDefault = created.agent.model?.current?.()
+    const llm = this.ctx.get('llm')
+    if (currentDefault !== undefined
+      && llm !== undefined
+      && !llm.listProviders().some(provider => provider.id === currentDefault.provider)) {
+      const fallback = await firstAvailableModel(this.ctx)
+      if (fallback !== undefined) created.agent.model.select(fallback)
+    }
     if (workspace !== undefined) {
       try {
         await workspace.attachSession(sessionId)
