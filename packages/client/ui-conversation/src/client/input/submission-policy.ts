@@ -12,6 +12,7 @@ import type {
 } from '../contract/composer-submission.ts'
 import { BUSY_ENTER_FIELD, DEFAULT_BUSY_ENTER_BEHAVIOR } from '../../submission-settings.ts'
 import type { ConversationSettings } from '../../submission-settings.ts'
+import { readQueuedMessageSettings } from './composer-recall-queue.ts'
 
 export { DEFAULT_BUSY_ENTER_BEHAVIOR } from '../../submission-settings.ts'
 
@@ -34,8 +35,11 @@ export function resolveSubmitMode(
   steeringAvailable: boolean,
 ): InputSubmitMode {
   if (!running || !steeringAvailable) return 'queue'
-  if (gesture === 'enter') return preferred
-  return preferred === 'queue' ? 'steer' : 'queue'
+  const lody = readQueuedMessageSettings()
+  const effectivePreferred: BusyEnterBehavior =
+    lody.steerForceInterrupt || lody.policy === 'interrupt' ? 'steer' : preferred
+  if (gesture === 'enter') return effectivePreferred
+  return effectivePreferred === 'queue' ? 'steer' : 'queue'
 }
 
 /**

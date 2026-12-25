@@ -7,6 +7,7 @@ import type { MarkdownFileMentions, MarkdownPathImages } from '@deepseek-ai/dsh-
 import type { ChatNodeOwnerProps, ChatViewSlotProps, UseDisclosure, UsePresentation, UseGroupAction } from '../contract/slots.ts'
 import type { AssistantBlock } from '../contract/snapshot.ts'
 import { markdownLabels } from '../markdown-labels.ts'
+import { extractInlineGenUiSegments, hasGenUiFence, InlineGenUiFence } from './InlineGenUiFence.tsx'
 import { ReasoningRow } from './ReasoningRow.tsx'
 import css from './AssistantMarkdown.module.css'
 
@@ -83,17 +84,48 @@ export const AssistantMarkdown = memo(function AssistantMarkdown({
     if (groupPart === 'response' && block.kind === 'reasoning') continue
     switch (block.kind) {
       case 'text':
-        rendered.push(
-          <MarkdownText
-            key={i}
-            text={block.text}
-            streaming={streaming}
-            labels={labels}
-            fileMentions={mentions}
-            pathImages={pathImages}
-            textInteractionSource={textInteractionSource}
-          />,
-        )
+        if (!hasGenUiFence(block.text)) {
+          rendered.push(
+            <MarkdownText
+              key={i}
+              text={block.text}
+              streaming={streaming}
+              labels={labels}
+              fileMentions={mentions}
+              pathImages={pathImages}
+              textInteractionSource={textInteractionSource}
+            />,
+          )
+        } else {
+          const segments = extractInlineGenUiSegments(block.text)
+          rendered.push(
+            <Fragment key={i}>
+              {segments.map((segment, segIdx) => {
+                if (segment.kind === 'genui') {
+                  return (
+                    <InlineGenUiFence
+                      key={`genui-${String(segIdx)}`}
+                      source={segment.content}
+                      streaming={streaming}
+                    />
+                  )
+                }
+                if (segment.content.trim() === '') return null
+                return (
+                  <MarkdownText
+                    key={`md-${String(segIdx)}`}
+                    text={segment.content}
+                    streaming={streaming}
+                    labels={labels}
+                    fileMentions={mentions}
+                    pathImages={pathImages}
+                    textInteractionSource={textInteractionSource}
+                  />
+                )
+              })}
+            </Fragment>,
+          )
+        }
         break
       case 'reasoning':
         if (block.text.trim() === '') break

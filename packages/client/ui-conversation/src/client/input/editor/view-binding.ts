@@ -130,7 +130,7 @@ export function installDraftKeymap(
   keyboard: ComposerKeyboard,
   gate: RefObject<DraftViewGate>,
 ): () => void {
-  return registerComposerKeymap(editor, {
+  const disposeKeymap = registerComposerKeymap(editor, {
     arbitrate: (key, composing) => keyboard.arbitrate(key, composing),
     space: () => {
       if (gate.current.machineBusy || gate.current.locked) return false
@@ -168,6 +168,22 @@ export function installDraftKeymap(
       keyboard.paste(text)
     },
   })
+
+  // Bridge inline GenUI `<Action>` button clicks into the live composer draft.
+  const onGenUiAction = (event: Event): void => {
+    if (gate.current.machineBusy || gate.current.locked) return
+    const detail = (event as CustomEvent<{ label?: string; command?: string }>).detail
+    const text = (detail?.command ?? detail?.label ?? '').trim()
+    if (text.length === 0) return
+    keyboard.paste(text)
+    editor.getRootElement()?.focus({ preventScroll: true })
+  }
+  window.addEventListener('dsh:genui-action', onGenUiAction)
+
+  return () => {
+    window.removeEventListener('dsh:genui-action', onGenUiAction)
+    disposeKeymap()
+  }
 }
 
 /**

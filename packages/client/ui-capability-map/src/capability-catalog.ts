@@ -527,6 +527,26 @@ export const CAPABILITY_CATALOG: readonly CapabilityNodeDef[] = [
       labelEn: 'Open Settings Workbench',
     },
   },
+  {
+    id: 'ui-lody-live-chat-integration',
+    domainId: 'orchestration',
+    tier: 2,
+    origin: 'custom',
+    titleZh: '对话流式 GenUI 挂载与忙态发送策略桥接',
+    titleEn: 'Live Chat Inline GenUI & Composer Policy Bridge',
+    summaryZh: '将流式局部 JSX GenUI 渲染器直接接入 AssistantMarkdown 对话流（实时渲染 ```genui / ```jsx-ui 卡片、指标、复选清单与动作按钮），并通过事件总线把动作按钮一键填入输入框，同时在 InputBar 忙态回车策略中实时生效 Lody 队列/打断偏好。',
+    summaryEn: 'Live-mounted streaming partial-JSX GenUI rendering inside AssistantMarkdown for ```genui / ```jsx-ui fences with interactive checklists and composer-bridged Action buttons, plus live Lody queued-message/interrupt policy enforcement in composer submission.',
+    pluginMatchers: ['@deepseek-ai/dsh-client-ui-chat', '@deepseek-ai/dsh-client-ui-conversation'],
+    displayPlugins: ['@deepseek-ai/dsh-client-ui-chat', '@deepseek-ai/dsh-client-ui-conversation'],
+    requires: ['ui-lody-interactive-workbench', 'orch-lody-composer-hub'],
+    benchmarkRefs: ['Lody Streaming GenUI', 'Lody Busy-Enter Steer'],
+    jumpTarget: {
+      kind: 'panel',
+      panelId: 'settings',
+      labelZh: '打开交互偏好设置',
+      labelEn: 'Open Interaction Settings',
+    },
+  },
 
   // ── 2. Computer Use & Execution ───────────────────────────────────────────
   {
