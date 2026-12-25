@@ -19,6 +19,16 @@ import { CommandUiRuntime } from './service.ts'
 import type { PopupSelectInjected } from './PopupSelectView.tsx'
 import { PopupSelectView } from './PopupSelectView.tsx'
 import { en, ja, es, fr, de, ru, pt, zh, type CommandKey } from './locales.ts'
+import { createPromptShortcutTriggerSource } from './prompt-shortcut-source.ts'
+
+export {
+  createPromptShortcutTriggerSource,
+  FALLBACK_PROMPT_SHORTCUTS,
+  PROMPT_SHORTCUTS_STORAGE_KEY,
+  readPromptShortcutsFromStorage,
+  scorePromptShortcut,
+} from './prompt-shortcut-source.ts'
+export type { StoredPromptShortcut } from './prompt-shortcut-source.ts'
 
 export { CommandUiRuntime } from './service.ts'
 export { CommandDirectory } from './directory.ts'
@@ -58,6 +68,13 @@ export const inject = ['inputTriggers', 'sessions', 'remote', 'remote.commands',
 export function apply(ctx: ClientContext): void {
   ctx.effect(() => ctx.locale.register(NS, { zh, en, ja, es, fr, de, ru, pt }), 'ui-commands: dictionaries')
   ctx.plugin(CommandUiRuntime)
+  const inputTriggers = ctx.get('inputTriggers')
+  if (inputTriggers !== undefined) {
+    ctx.effect(() => inputTriggers.registerSource(createPromptShortcutTriggerSource(
+      undefined,
+      () => (ctx.locale.getSnapshot().active === 'zh' ? '快捷指令' : 'Prompt Shortcuts'),
+    )), 'ui-commands: prompt shortcuts slash source')
+  }
   ctx.inject(['slots', 'commandUi', 'sessions'], (scope: ClientContext) => {
     const command = scope.commandUi
     const sessions = scope.get('sessions') as ISessions

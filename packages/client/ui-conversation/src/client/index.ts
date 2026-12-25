@@ -48,6 +48,18 @@ export type {
   ConversationViewSnapshotMap, ConversationViewSnapshotStore, StepLocation, TurnLocation,
 } from './contract/conversation.ts'
 export { EMPTY_CONVERSATION_SNAPSHOT, conversationPhase } from './contract/snapshot.ts'
+export {
+  buildForkedConversationPlan,
+  ComposerMessageRecall,
+  QueuedMessageController,
+  readQueuedMessageSettings,
+} from './input/composer-recall-queue.ts'
+export type {
+  ConversationForkPlan,
+  QueuedDispatchDecision,
+  QueuedMessageEntry,
+  QueuedMessagePolicy,
+} from './input/composer-recall-queue.ts'
 export type {
   ConversationPhase, ConversationSnapshot,
 } from './contract/snapshot.ts'

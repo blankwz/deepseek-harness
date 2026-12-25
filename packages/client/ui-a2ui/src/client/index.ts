@@ -49,6 +49,21 @@ export const NS = 'a2ui'
 /** Registered wire tool name for A2UI surfaces. */
 export const TOOL_NAME = 'render_a2ui'
 
+export {
+  extractGenUiSegments,
+  GENUI_ALLOWED_COMPONENTS,
+  parsePartialGenUiJsx,
+} from './partial-jsx-genui.ts'
+export type {
+  ExtractedGenUiSegment,
+  GenUiComponentName,
+  GenUiElementNode,
+  GenUiNode,
+  GenUiPropValue,
+  GenUiTextNode,
+  PartialGenUiParseResult,
+} from './partial-jsx-genui.ts'
+
 /** Required Client services. */
 export const inject = ['slots', 'locale', 'sessions', 'uiConversation']
 

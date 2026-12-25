@@ -24,6 +24,13 @@ export type {
   SidebarSettingsOwnerProps, SectionScroller, SidebarSectionHookContext, SidebarSectionInjected, UseSectionScroller,
 } from './contract/slots.ts'
 export type { SidebarKey } from './locales.ts'
+export { buildSessionHoverSummary, filterAndSortSidebarSessions } from './session-filter.ts'
+export type {
+  SessionHoverSummary,
+  SidebarSessionFilter,
+  SidebarSessionMeta,
+  SidebarSessionStatus,
+} from './session-filter.ts'
 
 /** The section occupant receives the scroller hook from each render's hookContext. */
 const SIDEBAR_SECTION_INJECT: SidebarSectionInjected = {

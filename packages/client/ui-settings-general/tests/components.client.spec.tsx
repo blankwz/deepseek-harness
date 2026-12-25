@@ -312,8 +312,8 @@ describe('current version', () => {
   )
 
   it.each([
-    ['Current version: 0.0.2', en],
-    ['当前版本：0.0.2', zh],
+    ['Current version: 0.0.3', en],
+    ['当前版本：0.0.3', zh],
   ])('renders the localized release label %s', (expected, dictionary) => {
     const translate: TriggerContentProps['t'] = (key, params) => {
       let text = (dictionary as Record<string, string>)[key] ?? key

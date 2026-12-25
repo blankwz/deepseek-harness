@@ -48,6 +48,16 @@ export type {
   TurnProcessSpec,
 } from './contract/turn-process.ts'
 export type { ChatKey } from './locale.ts'
+export { ReviewCommentStore, TurnDiffStore } from './model/turn-diff-review.ts'
+export type {
+  FileChangeKind,
+  ReviewCommentChip,
+  ReviewCommentSeverity,
+  TurnDiffRecord,
+  TurnDiffSummary,
+  TurnFileDiffEntry,
+  TurnRollbackStep,
+} from './model/turn-diff-review.ts'
 export type { ConversationContext, ConversationContextOriginKind } from './model/conversation-context.ts'
 export type {
   ContextProducerView, ContextRole, KnownContextForm,

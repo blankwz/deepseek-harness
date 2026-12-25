@@ -56,6 +56,8 @@ export type { ReadDocumentBytes, DocumentFileBytes, ReadWorkspaceFilePage, Sessi
 export type { TextPage, TextState, TextStore, TextTabState } from './store.ts'
 export type { DocumentContent, DocumentPreviewProps, DocumentScrollNavigation, DocumentTextPage } from './document/contract.ts'
 export type { DocumentLoadMode, DocumentPreviewDefinition } from './document/registry.ts'
+export { VisualAnnotationStore } from './visual-annotations.ts'
+export type { NormalizedBox, VisualAnnotationPin } from './visual-annotations.ts'
 
 declare module '@deepseek-ai/cordis' {
   interface Context {

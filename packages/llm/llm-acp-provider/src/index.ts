@@ -117,6 +117,24 @@ export {
   streamAcpPrompt,
 }
 export type { AcpConfigSwitchTransport, ProbedAcpCapabilities }
+export {
+  AcpProcessSupervisor,
+  computeRetryDelayMs,
+  DEFAULT_MAX_RESTARTS_IN_WINDOW,
+  DEFAULT_RESTART_WINDOW_MS,
+  DEFAULT_RETRY_BASE_MS,
+  DEFAULT_RETRY_JITTER_RATIO,
+  DEFAULT_RETRY_MAX_MS,
+  DEFAULT_STOP_GRACE_MS,
+} from './supervisor.ts'
+export type {
+  ProcessResourceSnapshot,
+  RetryPolicyOptions,
+  SupervisedProcessSnapshot,
+  SupervisedProcessSpec,
+  SupervisedProcessState,
+  SupervisorOptions,
+} from './supervisor.ts'
 
 export const name = 'llm-acp-provider'
 export const inject = ['llm']

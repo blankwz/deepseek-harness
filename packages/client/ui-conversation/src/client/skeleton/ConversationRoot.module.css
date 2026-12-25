@@ -586,6 +586,14 @@
   --dsh-chat-end-inset: var(--dsh-chat-end-inset-resolved);
 }
 
+/* Lody-inspired Conversation Wide Mode toggled from Settings -> Display. */
+:global(html[data-dsh-wide-mode="true"]) .body {
+  --dsh-chat-content-width-resolved: var(
+    --dsh-chat-user-width,
+    clamp(880px, calc(var(--dsh-conversation-column-width) * 0.88), 1360px)
+  );
+}
+
 /* An embedded occurrence makes no room: its column already follows its frame's width. */
 .embeddedBody {
   overflow: hidden;
