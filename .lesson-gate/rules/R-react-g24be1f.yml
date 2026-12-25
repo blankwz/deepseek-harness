@@ -1,0 +1,19 @@
+language: typescript
+message: resolvePromiseOptions 在'创建/接管 toast'阶段复用了更新语义的 ToastManagerUpdateOptions。UpdateOptions
+  是对已存在 toast 的部分更新，天然不含 id（id 在调用参数里），导致调用方无法通过类型传入 id，形成'运行时支持、类型层禁用'的错位。创建阶段应改用含
+  id 的 ToastManagerAddOptions（参数类型和返回类型都改），更新阶段才保留 UpdateOptions。
+files:
+- '**/resolvePromiseOptions*'
+rule:
+  kind: type_identifier
+  regex: ^ToastManagerUpdateOptions$
+  inside:
+    kind: function_declaration
+    stopBy: end
+    has:
+      kind: identifier
+      regex: ^resolvePromiseOptions$
+note: 只在 resolvePromiseOptions 函数体内匹配 UpdateOptions 类型引用（参数与返回类型注释都会命中）；修复后文件改用 ToastManagerAddOptions，0
+  命中。
+id: r-react-g24be1f
+severity: warning

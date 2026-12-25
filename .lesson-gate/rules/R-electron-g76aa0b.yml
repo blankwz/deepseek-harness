@@ -1,0 +1,24 @@
+language: typescript
+message: '在生成的 cmd/powershell 脚本里按 TS 字符串直觉嵌入 shell 元字符模式：findstr 的 /c:"…\\" 会把 \\\"
+  当转义引号，字面量变成 .asar" 而永远匹配不到 .asar\out\x.js；跨 shell 边界（powershell -Command 后跟 token、cmd
+  set 直接插值路径）的参数传递语义也不成立——PS 5.1 的 -Command 不把后续 token 收进 $args，路径里的 %、!、&、^ 会击穿引号。改法：跨边界用环境变量或
+  -EncodedCommand 传数据；对每个目标 shell 的元字符（cmd: % ! & ^ " 空格）做逐字清单转义，非 ASCII 路径改经 UTF-8
+  sidecar 文件传递而非内嵌，并用真实 powershell.exe/cmd.exe 对含 Tom & Jerry、50%off、Ünï cødé 等路径跑真机
+  spec。'
+rule:
+  kind: template_string
+  regex: 'findstr[^
+
+    ]*\/c:"\.asar\\\\'
+files:
+- '**/*.ts'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 只抓模板字符串里 findstr /c:".asar\\" 这种被 TS 转义规则扭曲的匹配模式；修复后文件改用 UTF-8 sidecar 且无 findstr，0
+  命中。
+id: r-electron-g76aa0b
+severity: warning

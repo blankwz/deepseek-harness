@@ -1,0 +1,21 @@
+language: typescript
+files:
+- '**/*.ts'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+message: '不要在 worker 的 execArgv 里注入父进程的 tsx loader（execArgv: [''--import'', ''tsx'']）：tsx
+  的 loader hooks 在 worker 线程里不生效，且标志位在不同 Node 版本上是 flag-gated / silent no-op，worker
+  会以静默漂移的方式失败。正确做法是让 worker 入口自包含：通过一个 .mjs entry shim 自己注册类型剥离/specifier remap（如
+  --experimental-strip-types），不要继承父进程的 loader 配置。'
+rule:
+  pattern: 'const $TS = $URL.pathname.endsWith(''.ts'') ? { execArgv: [''--import'',
+    ''tsx''] } : {}'
+note: 精确命中把 tsx loader 通过 execArgv 注入 worker 的写法（修复前 129 行）；修复后改用 .mjs entry shim
+  + --experimental-strip-types，不含该模式，0 命中。不要放宽到任意 execArgv 匹配，以免在其它仓库误报。
+id: r-rust-g93fd11
+severity: warning

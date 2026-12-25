@@ -1,0 +1,24 @@
+language: swift
+message: Accessibility is stripped from the payload before schema validation, so constraints
+  on `accessibility` inherited through external `$ref`s are silently skipped and any
+  failure is treated as 'unknown property'. Validate with `accessibility` intact first;
+  only strip it and fall back to `validateAccessibility` when the schema rejected
+  it solely as an unevaluated/unknown property.
+rule:
+  pattern: 'if !Self.schemaDeclaresProperty($$$), let $VAL = $DICT.removeValue(forKey:
+    "accessibility") { $$$ }'
+files:
+- '**/*.swift'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 'Matches the exact buggy shape: a negated `schemaDeclaresProperty` guard chained
+  with optional-binding on `removeValue(forKey: "accessibility")`, which removes the
+  property before validation. The fixed code binds `component["accessibility"]` without
+  removing it and defers stripping until after a failed validation, so it does not
+  match.'
+id: r-python-g34223d
+severity: warning

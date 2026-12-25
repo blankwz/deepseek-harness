@@ -1,0 +1,21 @@
+language: javascript
+message: IPC 事件 payload 是跨进程 JSON 反序列化后的 plain object，不保留原型链，没有 toLogical() 等类实例方法，直接调用会抛
+  TypeError（且仅在 HiDPI 环境暴露）。请按普通数据对象处理，用字段自算坐标换算：const scale = window.devicePixelRatio
+  || 1; const x = pos.x / scale;，或在边界处用 normalize 函数显式把 plain object 转回类实例。
+rule:
+  pattern: $OBJ.toLogical($$$ARGS)
+files:
+- '**/*.js'
+- '**/*.ts'
+- '**/*.jsx'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 规则只命中对任意对象调用 .toLogical() 的写法。修复后的代码不再调用 toLogical（改为 scale 自算），因此 0 命中。若后续需要更精确，可加
+  constraints 限定 $OBJ 名字包含 position/payload 等关键词以减少误报。
+id: r-electron-g76fe80
+severity: warning

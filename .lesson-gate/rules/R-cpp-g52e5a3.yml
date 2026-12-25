@@ -1,0 +1,23 @@
+language: cpp
+message: 反序列化/序列化不对称：字段逐一手工搬运且顺序写反。这里先调用 o.toJson() 写入 balancersArray，之后才给 o.strategy.type
+  赋值，赋的值永远不会进入输出；工厂函数 make_balancer_outbound 也漏掉了 strategyType 参数，加载时静默丢字段。正确做法：先把对象所有字段赋完（含
+  o.strategy.type），最后一次性 toJson()；字段转换收敛到单一转换函数/工厂，让工厂签名包含全部字段，新增字段时编译器能在所有调用点报错。
+rule:
+  any:
+  - all:
+    - pattern: $O.strategy.type = $V
+    - follows:
+        pattern: balancersArray << $O.toJson()
+  - pattern: make_balancer_outbound($A, $B)
+files:
+- '**/*.cpp'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 两条命中路径：(1) strategy.type 赋值语句出现在 balancersArray << o.toJson() 之后（follows 关系），即序列化早于赋值的顺序错误——修复后赋值在
+  toJson 之前，follows 不成立，0 命中；(2) make_balancer_outbound 恰好两个实参的调用——修复后签名扩为三个实参，不再命中。第二条分支主要抓工厂漏字段这一半反模式，代价是升级调用点前会持续提醒补全参数。
+id: r-cpp-g52e5a3
+severity: warning

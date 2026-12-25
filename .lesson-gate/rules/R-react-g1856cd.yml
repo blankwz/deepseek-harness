@@ -1,0 +1,24 @@
+language: typescript
+message: render 阶段先改 ref 再 setState（且恢复条件只盯 onCommittedPathname）会让 ref 与 state 在 React
+  丢弃渲染（并发 rebase / Suspense）后永久分叉。parseMap 返回对象 { state, hasChanged } 还容易把两者解构混用。修复：1)
+  让恢复条件覆盖'调度被丢弃'本身——pathname 未 commit 时，用函数现算当前 URL 的 sync key（getSearchParamsSyncKey(new
+  URLSearchParams(location.search))）确认 URL 源未变后重放 stateRef；2) parseMap 返回带标签的元组 [hasChanged,
+  state]，解构处按位置取值，避免 state/hasChanged 混用；3) 用浏览器回归测试（Suspense throw promise 模拟丢弃渲染）断言可自愈。
+rule:
+  any:
+  - pattern: const { state, hasChanged } = parseMap($$$ARGS)
+  - pattern: parseMap($$$ARGS).state
+  - pattern: return { state, hasChanged }
+files:
+- '**/*.ts'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 三条子模式分别命中：对象解构（修复后为元组解构 const [hasChanged, state]，不命中）、.state 属性访问（修复后为 [1]
+  索引，不命中）、返回对象（修复后为 return [hasChanged, state]，不命中）。
+id: r-react-g1856cd
+severity: warning

@@ -1,0 +1,14 @@
+language: cpp
+message: Q_INIT_RESOURCE 不能包进匿名命名空间的静态初始化 IIFE lambda：宏展开依赖正确的命名空间/链接上下文来生成匹配的资源初始化符号，lambda
+  使符号被内联/内部链接化，编译不报错但运行时静默找不到资源。请改为文件作用域的 static 函数 + 显式 bool 标志位，把 Q_INIT_RESOURCE
+  放在函数体内直接调用。
+rule:
+  all:
+  - pattern: static const bool $INIT = [] { $$$BODY }();
+  - has:
+      pattern: Q_INIT_RESOURCE($RES)
+      stopBy: end
+note: 匹配『static const bool X = []{ ... }();』这种用立即执行 lambda 包装 Q_INIT_RESOURCE 的静态初始化写法，且必须包含
+  Q_INIT_RESOURCE 调用；文件作用域的 static 函数 + if(!initialized) 正确写法不含 IIFE lambda，不会命中。
+id: r-cpp-g05ad53
+severity: warning

@@ -1,0 +1,21 @@
+language: javascript
+message: runtime-libs.js 导出了符号解析工具，却没有导出 libc/C++ 运行时符号接管检查（takenOverSystemSymbols/definedFunctions）。共享库若先于
+  libc.so.6 进入进程符号表，其定义的同名函数（如 __cxa_thread_atexit_impl、getrandom）会按 ELF 全局符号插值规则取代
+  glibc 实现，影响整个进程（thread_local 析构静默失效、内存增长），weak 声明救不了。请补上 CI 守卫：用 `nm -D --defined-only`
+  收集每个随主程序启动加载的库导出的 T/W/i 函数，与 libc.so.6 的函数集及 C++ 运行时的未定义导入求交集，非空即失败（sanitizer 的
+  __interceptor_* 白名单除外）。
+rule:
+  pattern: module.exports = { parseNmSymbols, multiarchLibDir, realCompiler, embeddedPythonProblems,
+    embeddedPythonBuildProblems }
+files:
+- '**/runtime-libs.js'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 精确匹配修复前 runtime-libs.js 的导出清单：修复后该行已加入 definedFunctions 和 takenOverSystemSymbols，模式不再命中；files
+  限定到 runtime-libs.js 避免在其他仓库误报。本条经验是运行时/链接期问题，无法在单条 AST 规则里检测『缺少某个 CI 检查函数』的一般形式，故以导出清单缺守护函数作为此仓库的守卫锚点。
+id: r-cpp-g67eab3
+severity: warning

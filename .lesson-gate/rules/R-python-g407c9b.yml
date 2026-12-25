@@ -1,0 +1,18 @@
+language: javascript
+message: 知识库目录树按文件夹分页拉取（每次 view=folder 请求），每展开/翻页都触发一次后端请求，后端还会即时读文件。改为一次性 fetch '/api/knowledge/list'
+  获取全量树（服务端用 stat(mtime,size) 键缓存页面元数据并 gzip），翻页/展开只在前端切片。
+rule:
+  pattern: _knowledgeList('folder', $$$ARGS)
+files:
+- '**/*.js'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 只命中按文件夹视图发起 list 请求的调用（_knowledgeList('folder', ...)）。修复后的代码删除了该函数及其 folder
+  视图调用，改为 fetch('/api/knowledge/list') 一次性取全量索引，因此整份修复后文件 0 命中；规则不含通配的 fetch 调用，不会在其他仓库误报普通的
+  fetch 使用。
+id: r-python-g407c9b
+severity: warning

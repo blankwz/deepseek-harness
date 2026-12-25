@@ -1,0 +1,30 @@
+language: cpp
+message: '可选 socket 绑定参数用 bool 标志 + 值分离建模（has_b/bind_addr），两个状态源可能失同步；char interface_string[16]
+  定长缓冲区接 sscanf("%s") 无界输入存在溢出风险。修复方式：可选性编码进类型——用可空指针（address_t *out_addr = nullptr;
+  char *out_interface = nullptr;），接口名用 new char[strlen(optarg)+10] 按实际长度分配；SO_BINDTODEVICE
+  等平台专有调用必须包在 #ifdef __linux__ 中。'
+rule:
+  any:
+  - pattern: sscanf($SRC, interface_string)
+  - pattern: sscanf($SRC, $FMT, interface_string)
+  - pattern: char interface_string[$SIZE]
+  - pattern: has_b = $VAL
+  - pattern: bool has_b
+  - pattern: address_t local_addr,remote_addr,bind_addr
+files:
+- '**/*.cpp'
+- '**/*.cc'
+- '**/*.cxx'
+- '**/*.h'
+- '**/*.hpp'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 规则刻意收窄到本次 bug 的具体写法（interface_string 定长缓冲区 + has_b 布尔标志建模可选性），修复后代码使用 out_interface/out_addr
+  指针建模，均不会命中。如需推广为通用规则（任何 char 定长数组接 sscanf "%s"、任何 bool+值对建模可选性），需配合跨符号数据流分析，ast-grep
+  单文件语法匹配无法可靠做到，故保持窄匹配以避免误报。
+id: r-cpp-g59f6fa
+severity: warning

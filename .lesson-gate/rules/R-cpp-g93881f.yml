@@ -1,0 +1,25 @@
+language: cpp
+message: 把 GetVariableInSection 读到的间接引用值当直接数据用，且配置缺失时默认 Bool = true（危险副作用默认开启）。正确做法：先用
+  INI_VAR_STRING 取键名，再按键名到 PatchCodes 节取真正补丁字节；读取失败时必须默认 false（显式 opt-in），如 if (!GetVar(Sect,
+  "LocalOnlyPatch.x64", &Bool)) Bool = false; 然后 if (Bool) Bool = GetVar("PatchCodes",
+  PatchName.Value, &Patch);
+rule:
+  any:
+  - pattern: if (!(IniFile->GetVariableInSection(Sect, $NAME, &$B))) $B = true;
+  - pattern: $B = IniFile->GetVariableInSection(Sect, $NAME, &Patch);
+files:
+- '**/*.cpp'
+- '**/*.cc'
+- '**/*.cxx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 两条子规则均为精确结构匹配：第一条只命中 `if(!(IniFile->GetVariableInSection(Sect, ...))) X = true;`（缺失即默认
+  true 的危险写法）；修复后为 `Bool = false`，不会命中。第二条只命中把结果直接赋给 &Patch（字节数组变量，存的是补丁名字符串）的写法；修复后解引用到
+  &PatchName，不会命中。固定使用 Sect 变量与 Patch/PatchName 变量名可避免命中修复后文件中用 "Main" 节的 SLPolicyHookNT61
+  等行，保证修复后文件 0 命中。
+id: r-cpp-g93881f
+severity: warning

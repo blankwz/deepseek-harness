@@ -1,0 +1,10 @@
+language: bash
+message: docker compose pull 把 stderr 丢弃（2>/dev/null），导致失败原因被吞掉，所有错误（包括 'manifest
+  unknown'、'denied' 等重试也救不了的永久性错误）都被当作可重试的瞬时故障无限重试，最后只给出笼统的 'Failed to pull' 兜底文案。应改为捕获输出（2>&1），先对错误分类：命中
+  'not found/manifest unknown/denied/unauthorized/does not exist' 等永久错误立即停止重试，并把具体原因（错误分类
+  + 谁能修，管理员可改 daemon/registry 配置，还是代码该换镜像源）反馈给用户，而不是一律重试后再归咎于环境。
+rule:
+  pattern: docker compose pull $SVC 2>/dev/null
+note: 只命中把 pull 的 stderr 丢弃的重试写法；修复后代码用 2>&1 捕获输出并调用 _pull_error_is_permanent 分类错误，不会命中。
+id: r-go-gc1c4dd
+severity: warning

@@ -1,0 +1,23 @@
+language: typescript
+message: keydown 处理器仅依赖 event.isComposing 来拦截 IME 确认输入。在 Safari/WebKit 中，确认候选词的 Enter
+  会先触发 compositionend 再触发 keydown，此时 isComposing 已经是 false，守卫失效，快捷键会在用户用 Enter 确认转换时误触发。请改用共享
+  helper（如 @vibe/ui/lib/imeComposition 的 isImeConfirmation），它结合 window 上的捕获阶段 compositionstart/end
+  监听器与短时间窗口（~30ms）来捕捉事件重排序。
+rule:
+  any:
+  - pattern: if ($E.isComposing) { $$$ }
+  - pattern: if (!$E.isComposing) { $$$ }
+  - pattern: $E.key === 'Enter' && !$E.nativeEvent.isComposing
+files:
+- '**/*.ts'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 只命中以裸 isComposing（或 !isComposing）作为完整守卫的写法；修复后代码的守卫是 isImeConfirmation(event)，不含
+  isComposing 条件，因此 0 命中。
+id: r-react-g327781
+severity: warning

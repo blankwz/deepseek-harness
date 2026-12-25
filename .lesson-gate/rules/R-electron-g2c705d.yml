@@ -1,0 +1,23 @@
+language: typescript
+files:
+- '**/*generator*.ts'
+- '**/*codegen*.ts'
+- '**/*bridge*.ts'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+message: '生成器把库类型 IpcRendererEvent 硬编码进逆变位的回调参数（或生成的 import 行）。回调参数处于逆变位，包装函数 `(event:
+  IpcRendererEvent, ...args: TArgs) => void` 必须能赋给期望更宽监听签名的位置；IpcRendererEvent 的类型随
+  electron 版本演化，在依赖下限（如 Electron 12）下会产生型变错误。请改用宽参数签名在内部收窄：`const wrapped = (...rawArgs:
+  any[]) => { listener(...(rawArgs.slice(1) as TArgs)); }`，并在 CI 中对 npm pack 产物在最低
+  peer 依赖 + 多 TS 版本矩阵下做 npx tsc --noEmit 验证。'
+note: '生成器文件里这些代码以字符串字面量（模板行）形式存在，无法用 AST 结构 pattern 命中其内部文本，因此使用 kind: string + regex
+  精确匹配包含 IpcRendererEvent 的字符串字面量；该类型名在修复后的文件中已完全消失，故修复后 0 命中。'
+rule:
+  kind: string
+  regex: IpcRendererEvent
+id: r-electron-g2c705d
+severity: warning

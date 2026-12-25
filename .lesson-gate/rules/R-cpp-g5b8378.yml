@@ -1,0 +1,25 @@
+language: cpp
+message: 一次性绑定（connect/disconnect）被放进了可重复调用的方法 requestTimerStart 中：每次请求都会重建一条 SIGNAL(timeout())
+  -> requestTimedout() 连接，Qt 的 connect 不幂等，信号触发次数会随调用次数线性累积。应把 connect 移到构造函数等只执行一次的地方，start
+  路径只做 timer.start() 这类使用操作。
+rule:
+  pattern: connect(&(d->timer), SIGNAL(timeout()), this, SIGNAL(requestTimedout()))
+  inside:
+    stopBy: end
+    kind: function_definition
+    has:
+      kind: function_declarator
+      regex: requestTimerStart
+files:
+- '**/*.cpp'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 先用 pattern 精确匹配这条 connect 调用，再用 inside+stopBy:end 限定它必须位于函数名为 requestTimerStart
+  的成员函数体内，从而排除修复后已把 connect 移入构造函数 KQOAuthRequest::KQOAuthRequest 的正确写法（构造函数的 function_declarator
+  文本不含 requestTimerStart，不会命中）。requestTimerStop 里的 disconnect 不在 pattern 范围内，同样不会误报。
+id: r-cpp-g5b8378
+severity: warning

@@ -127,6 +127,7 @@
     { "path": "./packages/client/ui-capability-map/tsconfig.client.json" },
     { "path": "./packages/client/ui-a2ui/tsconfig.client.json" },
     { "path": "./packages/client/ui-sidebar-runner/tsconfig.client.json" },
+    { "path": "./packages/client/ui-sidebar-lessondeck/tsconfig.client.json" },
     { "path": "./packages/client/ui-context-menu" },
     { "path": "./packages/client/ui-file-actions" },
     { "path": "./packages/client/ui-layout" },

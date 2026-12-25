@@ -1,0 +1,23 @@
+language: typescript
+message: '生命周期清理硬删除了共享持久状态（git rm -f 删除已提交文件），且没有恢复路径；一旦后续会话仍引用该文件就会断裂。改为保留工件，使清理''事后可撤销''：用受保护的恢复函数按结构性证据（退休提交消息、系统作者、diff-tree
+  恰为 D <file>、干净状态、HEAD 未变）从 git 历史条件性恢复，并用排他性写入（COPYFILE_EXCL / flag: ''wx'' / abort
+  检查）保证幂等且不覆盖用户删除。'
+rule:
+  pattern: git($WT, $$$ARGS)
+  has:
+    kind: string
+    regex: ^['"]rm['"]$
+    stopBy: end
+files:
+- '**/*.ts'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 命中任何以 'rm' 作为字符串参数传给 git() 的调用（即破坏性 git rm，硬删除持久化工件）。修复后文件不包含 git(...'rm'...)
+  调用（恢复走 restore/ls-tree/diff-tree），故 0 命中。
+id: r-electron-g6c1f3e
+severity: warning

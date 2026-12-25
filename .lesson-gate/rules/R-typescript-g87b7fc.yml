@@ -1,0 +1,21 @@
+language: typescript
+message: 直接链式访问 .shadowRoot.querySelector(...) 没有空值防护：第三方站点（多层 shadow DOM、频繁改版）一旦结构变化，shadowRoot
+  为 null 会直接抛异常或被外层静默吞掉，导致发布流程失败且无任何反馈。应改为防御式可选链（?.shadowRoot?.querySelector）并在查找失败时显式抛错/上报，例如：const
+  input = root?.shadowRoot?.querySelector('input') ?? null; if (!input) throw new
+  Error('media input not found — site DOM may have changed');
+rule:
+  pattern: $OBJ.shadowRoot.querySelector($$$ARGS)
+files:
+- '**/*.ts'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 匹配『无防护的直接链式深入 shadow DOM』写法：$OBJ.shadowRoot.querySelector(...)。修复后的代码全部改用可选链（?.shadowRoot?.querySelector
+  或 shadowRoot?.querySelector），可选链在 AST 中是不同的节点序列，因此 0 命中；修复前第 56、71、98、114、137 行等直接链式写法全部命中。该模式窄且通用，不会在其他仓库误报（正常代码访问自己可控的
+  shadowRoot 时通常也带可选链或判空）。
+id: r-typescript-g87b7fc
+severity: warning

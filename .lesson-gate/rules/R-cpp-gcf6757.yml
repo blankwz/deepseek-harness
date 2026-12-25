@@ -1,0 +1,26 @@
+language: typescript
+message: '`findCallTo` 只能找到第一个匹配调用。一个文件里如果出现多个 `defineIpcModule`，第二个模块会被静默忽略，导致 main
+  与 renderer 不一致。改用复数的 `findCallsTo(checker, sourceFile, name)` 返回所有调用并对多模块 loudly
+  报错；位置格式化抽到 `formatLocation` 复用。'
+rule:
+  any:
+  - kind: identifier
+    regex: ^findCallTo$
+  - kind: call_expression
+    has:
+      kind: identifier
+      regex: ^findCallTo$
+      stopBy: end
+files:
+- '**/*.ts'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 锚定精确标识符 findCallTo（regex 带起止锚），因此不会误伤修复后文件里的 findCallsTo / getCallToExport /
+  isCallToExportExpression。
+id: r-cpp-gcf6757
+severity: warning

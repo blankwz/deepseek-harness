@@ -1,0 +1,17 @@
+language: typescript
+message: 未信任的工具输出被当作明文直接逐行匹配，从未解码其中转义序列化（JSON/嵌套 JSON 字符串字面量）的文本。含 \"、\\ 等转义的内容会在原始视图里被截断或错配，导致安全相关判定只看到前缀。修复：像
+  outputViews 那样先把原始文本按转义字符串字面量解码（每层嵌套一次，[^"\\]|\\. 式消费转义），再在每个视图上分别做证据匹配，任何一次匹配都不应同时跨越原始与解码行。
+rule:
+  pattern: 'export function outputLines($$$ARGS): $$$RET { $$$BODY }'
+files:
+- '**/*.ts'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 命中被导出的 outputLines：修复前它作为唯一入口把未解码文本直接给 skillLoadEvidence；修复后 outputLines 不再导出，所有调用经
+  outputViews 先解码，因此修复后文件 0 命中。
+id: r-electron-gb2edd6
+severity: warning

@@ -1,0 +1,30 @@
+language: cpp
+message: 本函数内使用了裸 new[] 分配资源（如 fec/buf），但整个函数体中没有任何 delete[] 释放，多出口/循环下极易遗漏导致内存泄漏。请用
+  RAII 封装所有权：std::unique_ptr<T[]>（或 std::vector）持有 new[] 资源，让释放绑定到作用域，而不是在结尾手工逐个 delete[]。
+rule:
+  pattern: fec_free($$$)
+  inside:
+    kind: function_definition
+    stopBy: end
+    has:
+      kind: new_expression
+      stopBy: end
+    not:
+      has:
+        kind: delete_expression
+        stopBy: end
+files:
+- '**/*.cpp'
+- '**/*.cc'
+- '**/*.cxx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+severity: warning
+note: 规则以『函数内存在 new_expression 且函数内完全没有 delete_expression』为核心判据，命中修复前 gen_test_vec.cpp
+  中的 fec_free(code) 调用；修复后函数体出现 delete[] fec / delete[] buf，被 not-has 排除，整份修复后文件 0
+  命中。
+id: r-cpp-gdc688f

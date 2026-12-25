@@ -1,0 +1,21 @@
+language: typescript
+message: 清理逻辑只挂在 Promise.all(...).then(...) 的成功路径上：reject 时（如 Promise.all 短路）清理回调不会执行，泄漏的条目会被后续逻辑反复消费，甚至导致无限循环。请改用
+  .finally(() => registry.delete(key))，或在 .catch 中也执行清理后重新 throw。
+rule:
+  pattern: const $P = Promise.all($$$A).then($B)
+files:
+- '**/*.ts'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 只匹配 const 声明初始化为 Promise.all(...).then(...) 的完整链：修复后的代码因为链尾多了 .catch(...)，整个初始化表达式不再匹配该
+  pattern，因此 0 命中。constraint 限制 then 的回调必须涉及清理语义，减少误报。
+id: r-typescript-ga9cd70
+severity: warning
+constraints:
+  B:
+    regex: clear|delete|release|unlock|cleanup

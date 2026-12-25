@@ -1,0 +1,18 @@
+language: typescript
+message: 在守卫分支里直接 `emitter.emit("error", ...)`：如果该 emitter 上没有 error 监听器，Node 会把未观察的
+  error 事件变成 throw，掩盖真实失败；而且监听器自身的异常会侵入生命周期控制流。请改为通过隔离的 safeEmit（内部 try/catch 包裹 emit，并处理观察者异常）来通知错误。
+rule:
+  pattern: if ($COND) emitter.emit("error", $$$ARGS);
+files:
+- '**/*.ts'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 命中『守卫条件后直接裸调 emitter.emit("error", ...)』这一写法。修复后该分支改为 `return;`，emit 被移入 safeEmit
+  的 try 块中，结构上不再匹配，因此修复后的文件 0 命中。
+id: r-react-g818d72
+severity: warning

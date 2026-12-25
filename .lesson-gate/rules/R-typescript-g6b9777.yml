@@ -1,0 +1,25 @@
+language: typescript
+message: 不要在函数体内用 `await import('字面量')` 延迟加载依赖：动态 import 接收运行时字符串，绕过打包器（esbuild/tsc/rollup）的静态依赖分析，打包为单文件后
+  specifier 无法被静态重写，在 Windows/CLI 场景会导致运行时 ERR_MODULE_NOT_FOUND。请改为顶层静态 import（如 `import
+  * as fs from 'fs'`）；只有真正需要运行时条件加载的可选模块才用动态 import，并在打包配置中声明为 external。
+rule:
+  pattern: const $X = await import($SPEC)
+files:
+- '**/*.ts'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+- '**/__tests__/**'
+- '**/*.config.*'
+- '**/scripts/**'
+note: 仅命中『const X = await import(非相对路径字面量)』这一在 CLI 打包产物中必然出问题的形态；相对路径（./xxx）的动态 import
+  属于真实的运行时按需加载场景，不命中，避免在其他仓库误报。
+id: r-typescript-g6b9777
+severity: warning
+constraints:
+  SPEC:
+    regex: ^['"]([a-zA-Z@])

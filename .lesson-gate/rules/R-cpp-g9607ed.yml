@@ -1,0 +1,24 @@
+language: cpp
+message: 对外部服务的准入限制是一个约束集合（行数、字节数……），只检查单一已知限制会让其他维度（如字节数）超限的 payload 照样发出去；且校验与最终
+  payload 脱节（截断后未复核）。应把所有限制集中为一个谓词（如 exceedsLimits：count('\n') > MAX_LINES || toUtf8().size()
+  > MAX_BYTES），在脱敏/截断之后的最终 payload 上统一评估，再决定上传。
+rule:
+  pattern: if ($COND) { $$$BODY }
+  has:
+    pattern: $X.count("\n") > $MAX
+    stopBy: end
+files:
+- '**/*.cpp'
+- '**/*.h'
+- '**/*.hpp'
+- '**/*.cc'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 只命中把 text.count("\n") > 常量 这一行数单维度检查直接内联进 if 条件的写法。修复后代码把行数/字节判断提取为 exceedsLineLimit
+  / exceedsByteLimit 布尔变量再进 if，if 条件里不再出现 count 调用，因此整份修复后文件 0 命中。
+id: r-cpp-g9607ed
+severity: warning

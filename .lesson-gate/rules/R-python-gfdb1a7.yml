@@ -1,0 +1,19 @@
+language: javascript
+message: TAP/规范输出的行首符号不止 '#'：管道运行时 Node 会输出 ANSI 控制符（需先 stripVTControlCharacters），且
+  spec reporter 的摘要行以 'ℹ' 开头。用 /^# (tests|pass|fail)/m 这种硬编码行首 '#' 的正则会漏匹配而返回 null/0。改为
+  /^['#ℹ'] (tests|pass|fail)/m 这类字符集，并在匹配前用 stripVTControlCharacters(stdout) 清洗输入。
+rule:
+  kind: regex
+  regex: '\^# (tests|pass|fail) '
+files:
+- '**/*.js'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: '用 kind: regex + regex 匹配正则字面量文本：命中行首硬编码 ''# '' 的摘要正则（/^# tests/、/^# pass/、/^#
+  fail/）。修复后版本使用 /^[#ℹ] / 字符集且先 stripVTControlCharacters，不包含 ''^# ''，因此 0 命中。'
+id: r-python-gfdb1a7
+severity: warning

@@ -1,0 +1,29 @@
+language: typescript
+message: JSX 文本位置插入注释的边界缺陷：inJsxText 只判断了 isJsxTextChild，漏掉了 pos 恰好落在 closingElement.pos
+  上的边界情况。此时该位置会被误判为非 JSX 域，导致插入 `// comment` 后在 JSX 中被渲染成可见文本。修复：补充 `const isClosingElement
+  = !isJsxFragment(node) && node.closingElement.pos === pos;`，并将条件改为 `if (isJsxTextChild
+  || isClosingElement)`。
+rule:
+  pattern: if ($COND) { $$$BODY }
+  inside:
+    stopBy: end
+    kind: function_declaration
+    has:
+      kind: identifier
+      regex: ^inJsxText$
+files:
+- '**/*.ts'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 规则刻意收窄：只命中 inJsxText 函数内条件仅为 isJsxTextChild 的 if 语句。修复后条件变为 `isJsxTextChild
+  || isClosingElement`，不再命中。
+id: r-react-g03613e
+severity: warning
+constraints:
+  COND:
+    regex: ^isJsxTextChild$

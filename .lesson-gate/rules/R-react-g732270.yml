@@ -1,0 +1,27 @@
+language: typescript
+message: subscribe/on 在服务端也会执行，订阅被加入全局状态导致 SSR 内存泄漏（服务端没有卸载语义，dispose 清理永远不会跑）。请让服务端订阅变为
+  no-op：方法开头加 `if (env.isServer) return () => {}`；并在类构造函数里兜底 `if (env.isServer) {
+  this.disposables.microTask(() => this.dispose()) }`。
+rule:
+  kind: method_definition
+  all:
+  - has:
+      kind: property_identifier
+      regex: ^(subscribe|on)$
+  - not:
+      has:
+        stopBy: end
+        pattern: if (env.isServer) return () => {}
+files:
+- '**/*.ts'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 只命中缺少 env.isServer 短路的 subscribe/on 方法；修复后文件（每个方法体都以 if (env.isServer) return
+  () => {} 开头）0 命中。
+id: r-react-g732270
+severity: warning

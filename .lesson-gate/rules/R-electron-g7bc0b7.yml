@@ -1,0 +1,18 @@
+language: javascript
+message: 不要在启动代码里用运行时 API（app.dock.setIcon）静态设定 Dock 图标：它会在每次启动时覆盖用户对 .app 包图标的自定义。应用默认图标应通过打包时声明式资源设置（如
+  electron-builder 的 mac.icon / Info.plist）；运行时 setIcon 只保留给真正需要动态切换图标的场景，并应提供恢复用户设置的途径。直接移除该调用。
+rule:
+  pattern: app.dock.setIcon($$$ARGS)
+files:
+- '**/*.js'
+- '**/*.ts'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 窄规则：只命中 Electron 主进程中运行时调用 app.dock.setIcon(...) 的写法；修复后的代码不再调用该方法，故 0 命中。若确需动态切换图标（如状态指示），可考虑加
+  constraints 白名单或人工评审豁免。
+id: r-electron-g7bc0b7
+severity: warning

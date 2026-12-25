@@ -1,0 +1,24 @@
+language: javascript
+message: 受信任 origin 列表被硬编码成长字符串 CSP（connect-src 域名逐个手抄）。缺一个域不会报错，只在运行时被浏览器拦截。请改为单一数据源（如
+  lib/origins.mjs 导出 TRUSTED_ORIGINS），CSP 由 buildCsp 派生生成，并用 CI 断言 public/_headers
+  等副本与派生结果一致。
+rule:
+  all:
+  - kind: string
+  - regex: connect-src
+  - not:
+      regex: admin\.copilot\.vedgupta\.in
+files:
+- '**/csp*.mjs'
+- '**/csp*.js'
+- '**/csp*.ts'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 命中形如 "...connect-src ..." 的 CSP 长字符串字面量；修复后的字符串因包含 admin.copilot.vedgupta.in（且
+  CSP 由 TRUSTED_ORIGINS 派生而非字面量）而不被命中。正则只使用前瞻-free 语法。
+id: r-electron-g4c5481
+severity: warning

@@ -1,0 +1,16 @@
+language: typescript
+message: dialogBridge.matrix 在这里只传了一个参数，意味着无法感知对话框是否真的展示过（unanswerable 失败被静默吞掉，用户从未看到选择框却被标记为已询问）。请像修复版那样传入带
+  onUnanswerable 回调的第二个 options 参数：回调里记录失败（日志/计数器）并据此决定是否保留 'asked' 标记，避免静默的功能丢失。
+rule:
+  pattern: dialogBridge.matrix($ARG)
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 经验本质：fallible 的外部交互（这里是对话框展示）被当作 infallible 使用，失败被静默吞掉。修复前调用只传配置对象一个实参（未传 onUnanswerable
+  处理器），修复后传了两个实参。pattern 'dialogBridge.matrix($ARG)' 要求恰好一个实参，因此不会命中修复后带第二个 options
+  参数的调用，也不影响其他 dialogBridge 调用。
+id: r-rust-gad8419
+severity: warning

@@ -1,0 +1,18 @@
+language: javascript
+message: 在客户端用 replaceAll 手工做 HTML 转义（先 replace('&amp;','&') 再 replaceAll('&','&amp;')）会对已被浏览器/模板层实体编码的输入产生双重转义，且客户端
+  sanitize 不可信、还会与服务端的 sanitize_string 互相破坏。应存储原始用户输入，把转义/净化职责完全交给输出端模板引擎（Django 自动转义
+  / striptags、React JSX 默认转义等）。
+rule:
+  pattern: $O.replaceAll('&', '&amp;')
+files:
+- '**/*.js'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 命中在 val() 返回值上手动 replaceAll('&','&amp;') 的写法（本 bug 的双重转义核心）；修复后文件中无任何 replaceAll
+  链，0 命中。
+id: r-python-g7305bc
+severity: warning

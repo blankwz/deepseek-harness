@@ -1,0 +1,17 @@
+language: javascript
+message: 用渲染出来的文本（.html().split(' ')[0] == 'Current'）推断按钮的选中状态，把 UI 状态编码在了展示文本里：换行、空白、嵌套元素或文案微调都会导致误判。应把状态写到
+  DOM 数据属性/类名（如 $btn.attr('data-current','true') 或 .current 类），用 $('.resize-grid[data-current="true"]')
+  选择，文本只是投影，可随意修改或本地化。
+rule:
+  pattern: $A.html().split(' ')[0] == 'Current'
+files:
+- '**/*.js'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 窄规则：只命中用 html().split(' ')[0] 精确文本前缀判断选中状态的写法；修复后的 text().indexOf 写法与其它字符串比较均不命中。
+id: r-react-g3266b2
+severity: warning

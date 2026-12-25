@@ -1,0 +1,21 @@
+language: typescript
+message: 在 useEffect 中通过 ref.current 读取 DOM 节点：ref 赋值不会触发重渲染，首帧若读到 null 则 effect 永远不会重跑，ResizeObserver
+  挂不上。请改用 callback ref + useState 保存节点（node），并把 node 加入依赖数组。
+rule:
+  pattern: $OBS.observe($REF.current)
+  inside:
+    pattern: useEffect(() => { $$$BODY }, $$$DEPS)
+    stopBy: end
+files:
+- '**/*.ts'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 只命中『在 useEffect 内 observer.observe(ref.current)』这一错误模式；修复后的代码 observe 的是 state
+  变量 node，不再出现 .current，因此 0 命中。
+id: r-react-g118580
+severity: warning

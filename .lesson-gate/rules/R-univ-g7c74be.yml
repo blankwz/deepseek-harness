@@ -1,0 +1,22 @@
+language: typescript
+message: 使用 modifyUrlPathname 时回调若返回含 search/hash 的完整路径，函数会把它当 pathname 与原有 search/hash
+  直接拼接，产生双 '?' 或 query 落入 hash。改用 modifyUrlPath，其回调可返回 pathname+search+hash，并在内部按成分合并（search
+  合并、hash 目标优先）。
+rule:
+  any:
+  - kind: identifier
+    regex: ^modifyUrlPathname$
+files:
+- '**/*.ts'
+- '**/*.tsx'
+- '**/*.js'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 修复后的代码已将 modifyUrlPathname 更名为 modifyUrlPath（契约放宽为可返回完整 path），因此按标识符名匹配可精确命中修复前的所有调用与定义（第
+  5/68/94 行），且修复后文件 0 命中。
+id: r-univ-g7c74be
+severity: warning

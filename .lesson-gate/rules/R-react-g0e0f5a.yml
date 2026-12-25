@@ -1,0 +1,26 @@
+language: typescript
+message: 副作用订阅与退订必须在同一个 useEffect 中严格配对。这里 useEffect 只注册了 cleanup（removePropertyListener），而订阅是在渲染期通过
+  spyState 偷偷完成的，配对关系被打破：渲染→cleanup 移除→渲染期重新注册→卸载时 cleanup 移除的恰好是刚注册的订阅，最终订阅丢失。应改为在
+  useEffect 内先 addPropertyListener，再 return () => removePropertyListener(...)，渲染路径只做纯读取。
+rule:
+  pattern: useEffect($CB)
+files:
+- '**/*.ts'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 命中点：useEffect 的回调（箭头函数）内部只包含 removePropertyListener 清理、没有对应的 addPropertyListener
+  注册——即『渲染期订阅 + effect 退订』的错误配对。修复后：line 81 传入的是函数标识符 removeForceUpdateListener，line
+  95 的 effect 体内只有 addPropertyListener 且返回的是标识符，两者均不满足约束，0 命中。
+id: r-react-g0e0f5a
+severity: warning
+constraints:
+  CB:
+    kind: arrow_function
+    has:
+      pattern: $$$A.removePropertyListener($$$B)
+      stopBy: end

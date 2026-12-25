@@ -1,0 +1,11 @@
+language: typescript
+message: 普通源码模块被写成了 .d.ts 声明文件。.d.ts 只用于描述外部/全局类型，tsc 不会编译/emit 它，且可能不被 include 或与
+  npm 包声明产生解析歧义，导致构建失败。请把文件改名为 .ts（如 stylus-supremacy.ts）。
+files:
+- '**/*.d.ts'
+rule:
+  pattern: export interface $I { $$$ }
+note: '规则通过 files: [''**/*.d.ts''] 限定仅在声明文件内命中『本地源码模块内容』（export interface），普通 .ts
+  源码文件不会被命中；修复后文件不存在，自然 0 命中。'
+id: r-typescript-g27715f
+severity: warning

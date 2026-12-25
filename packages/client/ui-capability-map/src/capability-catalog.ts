@@ -340,6 +340,26 @@ export const CAPABILITY_CATALOG: readonly CapabilityNodeDef[] = [
       labelEn: 'Inspect Checkpoints',
     },
   },
+  {
+    id: 'orch-magpie-gateway',
+    domainId: 'orchestration',
+    tier: 2,
+    origin: 'custom',
+    titleZh: 'Magpie 本地模型路由网关',
+    titleEn: 'Magpie Local Model Gateway',
+    summaryZh: '原生对接本地 Magpie AI 网关（默认 http://127.0.0.1:3425/v1），自动拉取路由组与上游模型列表、上下文窗口、多模态与思考强度，免配置直连。',
+    summaryEn: 'Native adapter for the local Magpie AI gateway (default http://127.0.0.1:3425/v1) with automatic /v1/models discovery, context/modality/reasoning metadata, and zero-config routing.',
+    pluginMatchers: ['@deepseek-ai/dsh-llm-magpie', 'llm-magpie'],
+    displayPlugins: ['@deepseek-ai/dsh-llm-magpie'],
+    requires: ['orch-agent-loop'],
+    benchmarkRefs: ['Magpie', 'LiteLLM', 'OpenRouter'],
+    jumpTarget: {
+      kind: 'panel',
+      panelId: 'settings',
+      labelZh: '打开模型设置',
+      labelEn: 'Open Model Settings',
+    },
+  },
 
   // ── 2. Computer Use & Execution ───────────────────────────────────────────
   {
@@ -973,6 +993,26 @@ export const CAPABILITY_CATALOG: readonly CapabilityNodeDef[] = [
       labelEn: 'Inspect Episodic Memory',
     },
   },
+  {
+    id: 'know-lesson-gate-giant',
+    domainId: 'knowledge_skills',
+    tier: 3,
+    origin: 'custom',
+    titleZh: '站在巨人肩膀 · 科技树与防错经验领航',
+    titleEn: 'Standing on Giants Tech-Tree & Error Guard',
+    summaryZh: '融合无头 lesson-gate 全自动守护与右侧栏 LessonDeck：自动装载科技树成熟卡带、防投毒技能提纯、四时刻防错与一键挂机进化。',
+    summaryEn: 'Fuses automatic headless lesson-gate protection with the right-sidebar LessonDeck navigator for tech-tree cartridges, workflow guidance, and idle learning.',
+    pluginMatchers: ['@deepseek-ai/dsh-client-ui-sidebar-lessondeck', 'ui-sidebar-lessondeck', 'lesson-gate'],
+    displayPlugins: ['@deepseek-ai/dsh-client-ui-sidebar-lessondeck'],
+    requires: ['know-skills'],
+    benchmarkRefs: ['LessonDeck', 'lesson-gate', 'Mastra'],
+    jumpTarget: {
+      kind: 'right-sidebar-tab',
+      tabKind: 'lessondeck',
+      labelZh: '打开右侧巨人领航栏',
+      labelEn: 'Open LessonDeck Sidebar',
+    },
+  },
 
   // ── 8. Security & Observability ───────────────────────────────────────────
   {
@@ -1094,7 +1134,7 @@ export function classifyUnknownPlugin(packageName: string): CapabilityDomainId {
   if (/(task|ledger|schedule|cron|goal|plan|todo|job|linear|notion|pr-)/u.test(lower)) {
     return 'tasks_governance'
   }
-  if (/(skill|mcp|memory|mem0|rag|search|knowledge|broker)/u.test(lower)) {
+  if (/(skill|mcp|memory|mem0|rag|search|knowledge|broker|lesson-gate|lessondeck)/u.test(lower)) {
     return 'knowledge_skills'
   }
   if (/(seeflow|subagent|team|orchestr|workflow|worktree|forge|codex|claude-code|a2a|durable)/u.test(lower)) {

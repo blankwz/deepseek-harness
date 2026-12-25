@@ -1,0 +1,9 @@
+language: cpp
+message: 对容器中的智能指针 .get() 结果直接 static_cast 向下转型并立即解引用，容器可能包含其他子类，static_cast 无运行时检查，类型不匹配时是未定义行为（常见于失败/异常路径，正常测试发现不了）。改用
+  dynamic_cast 并判空：if (auto* d = dynamic_cast<Derived*>(entry.get())) { ... }，同时对容器入口做非法/空元素过滤。
+rule:
+  pattern: static_cast<$T*>($P.get())->$M($$$A)
+note: 规则只命中『对 $X.get() 的结果做 static_cast 向下转型后立即解引用』这一具体写法：修复后文件中的 static_cast<QHoverEvent*>(event)、static_cast<qreal>(m_durationMs)
+  等不涉及 .get() 结果的强转均不命中；带判空的 dynamic_cast 也不命中。
+id: r-cpp-g24d69c
+severity: warning

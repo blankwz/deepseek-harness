@@ -1,0 +1,18 @@
+language: typescript
+message: 证书 pin 校验不得用 hostname 字符串过滤信任集合。Electron 网络服务可能以多种形式上报 hostname，任何基于该字符串的派生逻辑都是对不可靠输入做模式匹配。正确模型：信任边界是证书指纹全集，只要连接证书指纹命中
+  pin 集合中任意一条即通过；hostname 不参与信任决策，host 归属由业务层另行保证。
+rule:
+  pattern: '`${request.hostname.toLowerCase()}:`'
+files:
+- '**/*.ts'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 直接匹配用 hostname.toLowerCase() 派生前缀字符串的模板字面量（hostPrefix），这是'hostname 参与 pin 过滤'这一错误模型的必要产物；修复后的代码不再构造该字符串，因此整文件
+  0 命中。规则刻意窄化，只抓本次 bug 的写法，不会误报正常的 hostname 日志/比较逻辑。
+id: r-electron-g9331d9
+severity: warning

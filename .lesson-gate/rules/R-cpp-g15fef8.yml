@@ -1,0 +1,22 @@
+language: cpp
+message: 账号刷新分支用正向枚举 `accountType() == AccountType::MSA` 直接覆盖并声明新账号，新增账号类型（如 Ely）时会被静默遗漏，无法进入重新登录入口。应改为排除式分支：先对不需要处理的类型（如
+  `AccountType::Offline`）提前 return/跳过，再按类型分发，并保证未知类型有兜底逻辑。
+rule:
+  all:
+  - pattern: if ($A->accountType() == AccountType::MSA) { $$$ }
+  - has:
+      pattern: auto newAccount = MSALoginDialog::newAccount($$$)
+      stopBy: end
+files:
+- '**/*.cpp'
+- '**/*.h'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 规则刻意收紧为『`== AccountType::MSA` 的正向分支 + 分支体内直接 `auto newAccount = MSALoginDialog::newAccount(...)`
+  声明』这一具体错误写法。修复后的代码中 MSA 判断位于 else-if 链内且赋值目标是已声明变量（无 `auto`，还有 Offline 排除分支），因此不会命中。
+id: r-cpp-g15fef8
+severity: warning

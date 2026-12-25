@@ -1,0 +1,13 @@
+language: bash
+message: 外部资源端点被硬编码为从未注册/部署的自定义域名（CUSTOM_DOMAIN=b2.aicodebattle.com），并以「默认值 + 打印配置指引」的形式存活：该域名无任何配置清单声明、无连通性验证，后续所有生成的对外
+  URL 都会 404/解析失败。正确做法：删除虚构的自定义域名，对外 URL 使用同源相对路径或已验证存在的 Pages/R2 origin；缺少可用默认端点时显式报错并提示如何配置，而不是静默降级到死地址。
+rule:
+  all:
+  - kind: variable_assignment
+  - regex: CUSTOM_DOMAIN\s*=\s*["'][^"'\n]*aicodebattle\.com
+files:
+- '**/*.sh'
+note: 规则刻意收窄为「向未验证的自定义域名（aicodebattle.com）赋值的变量赋值」这一具体反模式：修复后文件中该域名只出现在注释与提示文案（string/echo）里，没有任何变量赋值，因此
+  0 命中；正则作用于 variable_assignment 节点整体文本，避免对 tree-sitter-bash 字段名的猜测。
+severity: error
+id: r-go-g708558

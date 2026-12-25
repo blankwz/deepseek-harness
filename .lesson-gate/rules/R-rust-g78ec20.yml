@@ -1,0 +1,18 @@
+language: bash
+message: KB-INV-10 违例：此断言只验证了 GGUF 二进制路径（model = @WEIGHTS@/…），却没有任何身份证明配套字段（chat-template-file
+  / bytes / version / commit）。'证明匹配'才可视为 advisory 通过；缺少证明即是漂移，必须在同一个断言里把身份证明字段一起钉死（如
+  chat-template-file = @TEMPLATES@/….jinja），而不是只对比对路径就当成同一资源。
+rule:
+  all:
+  - kind: string
+    regex: model = @WEIGHTS@/Qwen3\.8[^\n]*\.gguf
+  - not:
+      kind: string
+      regex: chat-template-file|chat_template|sha256|\bversion\b
+files:
+- '**/*.test.sh'
+note: '命中的是：断言字符串钉死了 Qwen3.8 系列的 pinned GGUF 路径，却缺少任何身份证明字段（chat-template-file/版本/哈希）。修复后第
+  61 行字符串里包含 chat-template-file = @TEMPLATES@/…，被 not 排除，因此修复后整份文件 0 命中。kind: string
+  + regex 成对使用，仅在 bash 测试脚本（*.test.sh）内生效，不会在其他仓库的生产代码里误报。'
+id: r-rust-g78ec20
+severity: warning

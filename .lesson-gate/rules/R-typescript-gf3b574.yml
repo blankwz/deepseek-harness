@@ -1,0 +1,22 @@
+language: typescript
+message: '不要使用裸的 `Function` 类型来“糊弄”类型检查：它是 any 的另一种形式，会关闭所有参数/返回值检查。请定义一个具体的函数签名（例如
+  `type AnyFunction = (...args: unknown[]) => unknown`）或使用 `(...args: never[]) =>
+  unknown`。禁止通过禁用 lint 规则来掩盖此问题。'
+rule:
+  kind: type_identifier
+  regex: ^Function$
+files:
+- '**/*.ts'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 'Matches only the bare `Function` type annotation (e.g. `fn: Function`), which
+  is the ''silence the checker'' smell. The fixed code uses `AnyFunction`, a concrete
+  signature type, and adds eslint-disable headers — none of which match this rule.
+  Verify against the provided fixed file: 0 hits.'
+id: r-typescript-gf3b574
+severity: warning

@@ -1,0 +1,19 @@
+language: typescript
+message: 仅用主机/名称的字符形状正则作为信任判定（shape-only validation）：正则只描述字符串形状，无法证明该名字在执行方（另一进程/出口策略持有者）中是安全的，且旧的存量数据会在校验升级后被绕过。修复方式：不要用
+  /^[A-Za-z0-9._-]+$/.test(name) 这类形状校验来放行外部传入的 name，改为基于语义校验真实实体（如 if (!skill ||
+  !doc) 判断实体确实存在），并在读取/使用的每一个 chokepoint 上重新校验，而不是只在写入时校验一次。
+rule:
+  pattern: /^[A-Za-z0-9._-]+$/.test(name)
+files:
+- '**/*.ts'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 该规则窄匹配本 bug 的特征写法：用字符类正则对名为 name 的标识符做 shape-only 放行校验。修复后的代码以 !skill || !doc
+  的语义校验替代该正则，因此修复后文件 0 命中；其他仓库中只有出现完全相同的形状校验时才会提示。
+id: r-python-g1d9ec4
+severity: warning

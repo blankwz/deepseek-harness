@@ -1,0 +1,16 @@
+language: typescript
+message: removeAllListeners 移除的事件名与注册处不一致：事件名是散落的魔法字符串，注册处写 'download-on-state'，移除处手写成了
+  'download-on-error'，TypeScript 不校验字符串内容，拼错静默失效，导致 state 监听器永远不会被移除。请把 IPC 事件名抽成常量/枚举（如
+  DL_EVENTS）作为单一事实来源，注册与移除引用同一常量；更彻底的做法是封装 on/off 成对 API 返回 disposer，让调用方不再接触事件名字符串。
+rule:
+  pattern: ipcRenderer.removeAllListeners($EVENT)
+files:
+- '**/*.ts'
+- '**/*.tsx'
+note: 刻意收窄为命中 removeAllListeners 中裸字符串字面量 'download-on-error'（本 bug 的确切写法）。修复后代码 removeAllListeners('download-on-state')
+  或引用常量 DL_EVENTS.state 均不会命中。若团队已建立事件名常量，可在此基础上扩展为『removeAllListeners 参数为裸字符串字面量而非标识符』的一般规则。
+id: r-electron-g8f43a2
+severity: warning
+constraints:
+  EVENT:
+    regex: ^"download-on-error"$

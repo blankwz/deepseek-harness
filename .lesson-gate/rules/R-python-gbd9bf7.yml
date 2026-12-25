@@ -1,0 +1,25 @@
+language: javascript
+message: 不要用 hostname 嗅探（=== 'localhost' / '127.0.0.1'）当能力开关：iframe、代理、远程开发环境都能访问
+  127.0.0.1:8000 但 hostname 不是 localhost，门控条件比真实能力约束更窄，会把主路径错误短路跳过。正确做法是去掉环境 sniffing，直接
+  try fetch 并在 res.ok / catch 时降级，或把开关改为显式配置项。
+rule:
+  kind: variable_declarator
+  has:
+    field: value
+    stopBy: end
+    kind: string
+    regex: ^["']localhost["']$
+files:
+- '**/*.js'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+constraints: {}
+note: '规则刻意收窄为：声明一个变量且其初始化值（任意深度，stopBy: end）中包含字符串字面量 ''localhost''——即 hostname 环境嗅探门控。修复后的代码已删除该声明（只剩
+  try/fetch 降级），不含 ''localhost'' 字面量，因此 0 命中。经验中的第二个问题（Python 正则只覆盖一种路径写法且替换后不断言）属于
+  Python 语言，需另写一条 Python 规则：匹配 re.sub 调用且 pattern 参数正则中无可选前缀段（如 ''(?:/static/)?''）、且同函数作用域内无断言替换生效的情况。'
+id: r-python-gbd9bf7
+severity: warning

@@ -1,0 +1,31 @@
+language: cpp
+message: 在 updateScene/updateCape 里直接 makeCurrent() 后立刻修改 GL 资源，且守卫条件没有 isValid()。窗口刚弹出、尚未
+  expose 时 context 不可用，修改会被静默丢失或崩溃；同时首次显示无人触发重绘。应改为：只写入 m_pendingSkin/m_pendingCape
+  等待处理字段并置 dirty 标记（m_skinDirty/m_capeDirty），然后调用 update() 请求一帧，把真正的 GL 变更统一放到 paintGL（context
+  必然 current）里消费；若确需立即执行，必须以 `m_scene && isValid()` 守卫 makeCurrent/doneCurrent。外层对话框再重写
+  showEvent 兜底首次显示。
+rule:
+  all:
+  - kind: if_statement
+  - has:
+      field: consequence
+      pattern: '{ makeCurrent(); $$$B }'
+  - has:
+      field: condition
+      not:
+        has:
+          stopBy: end
+          pattern: isValid()
+files:
+- '**/SkinOpenGLWindow.cpp'
+constraints:
+  B:
+    not:
+      has:
+        stopBy: end
+        pattern: isValid()
+note: 匹配『在未用 isValid() 校验窗口有效性的 if 守卫内直接 makeCurrent() 碰 GL』的写法。修复后代码中仅剩的 makeCurrent/doneCurrent
+  调用都被 `if (m_scene && isValid())` 守卫，condition 含 isValid() 故不命中；paintGL 的 dirty 消费块不调用
+  makeCurrent，也不命中。文件范围限定在 SkinOpenGLWindow.cpp，避免在其它仓库误报。
+id: r-cpp-g9e1a08
+severity: warning

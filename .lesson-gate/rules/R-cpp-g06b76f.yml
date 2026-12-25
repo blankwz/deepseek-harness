@@ -1,0 +1,20 @@
+language: cpp
+message: 硬编码的浏览器 PWA 资源目录 'Google\\Chrome\\User Data\\Default\\Web Applications' 是对部署/磁盘布局的独立副本，与实际代码产出的查找逻辑脱节后编译器不会报错（隐式跨模块契约）。请把该契约值收敛到单一来源（常量只保留
+  'User Data' 等稳定前缀，运行时在 profile 下探测 'Web Applications' 子目录），并补充 manifest-parity 守卫测试断言引用的目录真实存在。
+rule:
+  pattern: const std::wstring $N = $V;
+  regex: ChromeBase.*User Data.*Default.*Web Applications
+files:
+- '**/*.cpp'
+- '**/*.h'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 刻意保持窄匹配：只命中迁移前写死的完整 Web Applications 子路径且变量名为 ChromeBase 的声明。修复后的代码中 ChromeBase
+  只保留 'Google\\Chrome\\User Data'（'Web Applications' 改为运行时在 profile 下拼接），EdgeBase
+  虽仍含 'Web Applications' 但不匹配变量名，避免误报。
+id: r-cpp-g06b76f
+severity: warning

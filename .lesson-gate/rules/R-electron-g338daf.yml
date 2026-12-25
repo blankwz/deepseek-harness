@@ -1,0 +1,14 @@
+language: javascript
+message: 引用了已废弃的压缩插件 uglifyjs-webpack-plugin。工具链升级后该插件已不再维护，且不支持 webpack5。应迁移到官方推荐的
+  terser-webpack-plugin（webpack5 甚至可直接省略，optimization.minimizer 默认即 terser）。迁移依赖时请全局搜索旧包名并同步更新配置文件，让
+  CI 跑一次完整构建验证。
+rule:
+  kind: import_statement
+  regex: uglifyjs-webpack-plugin
+files:
+- '**/webpack.config.*'
+- '**/webpack/**'
+note: regex 与 kind 配对匹配导入语句中的源模块路径，只命中 uglifyjs-webpack-plugin 的导入，不会命中 terser-webpack-plugin
+  等正确写法。
+id: r-electron-g338daf
+severity: warning

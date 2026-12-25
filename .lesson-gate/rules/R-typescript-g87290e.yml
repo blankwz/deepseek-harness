@@ -1,0 +1,22 @@
+language: typescript
+message: readFile(..., "utf8") 读出的字符串不会剥离 UTF-8 BOM（\uFEFF），Windows 编辑器保存的配置文件会被 JSON.parse
+  误判为非法 JSON。请在 parse 前先归一化：const contents = (await readFile(filepath, "utf8")).replace(/^\uFEFF/,
+  "")
+rule:
+  pattern: const $CONTENTS = await readFile($FILE, $ENC)
+files:
+- '**/*.ts'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 只命中『把 readFile(..., utf8) 的结果直接赋给变量』这一步；修复后写法在初始化表达式里就链了 .replace(/^\uFEFF/,
+  "")，结构不再是 $ENC 直接收第二个实参的裸调用，故天然不命中。
+id: r-typescript-g87290e
+severity: warning
+constraints:
+  ENC:
+    regex: ^["'](utf8|utf-8)["']$

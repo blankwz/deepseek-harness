@@ -384,6 +384,10 @@
     - id: ui-sidebar-runner
       name: '@deepseek-ai/dsh-client-ui-sidebar-runner'
 
+    # Standing-on-Giants right-sidebar LessonDeck navigator + automatic headless lesson-gate Host bridge.
+    - id: ui-sidebar-lessondeck
+      name: '@deepseek-ai/dsh-client-ui-sidebar-lessondeck'
+
     - id: ui-settings
       name: '@deepseek-ai/dsh-client-ui-settings'
 

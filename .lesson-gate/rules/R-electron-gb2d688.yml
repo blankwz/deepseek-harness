@@ -1,0 +1,21 @@
+language: javascript
+message: 只解构 default 导入 afterPack 钩子，说明构建闭环缺少产物架构校验——这正是『信任构建工具输出而不检查最终产物』的边界假设错误。electron-rebuild
+  的 --arch 可能因宿主 npm_config_arch 或预编译缓存而产出错误架构的 .node。修复：模块应导出独立的 validateStandaloneNativeModuleArch（用
+  file 等工具检查 Mach-O 架构，不符即 fail release），并在测试/发布流程中显式调用它；同时为 rebuild 提供含源码的模块目录并快照/恢复宿主机原生二进制。
+rule:
+  pattern: 'const { default: $A } = require($B)'
+  has:
+    kind: string
+    regex: after-pack
+    stopBy: end
+files:
+- '**/*.mjs'
+- '**/*.js'
+- '**/*.cjs'
+ignores:
+- '**/node_modules/**'
+- '**/dist/**'
+note: 刻意收窄到『对打包钩子模块仅解构 default、未引入任何架构校验导出』的写法：修复后的文件解构了 { default, validateStandaloneNativeModuleArch
+  }，不命中本规则；也避免了用宽泛的 electron-rebuild 匹配误伤其他仓库的正常构建脚本。
+severity: warning
+id: r-electron-gb2d688

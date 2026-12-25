@@ -1,0 +1,17 @@
+language: cpp
+message: 锁被隐藏在被调函数 AddWarmupProcess 内部，调用方无法把多步复合操作包进同一临界区，两次操作之间存在竞态窗口。应把锁上提到调用方：先持有
+  WriteLockGuard，再调用改名为 AddWarmupProcessLocked 的不加锁版本（Locked 后缀显式声明'需持锁调用'约定）。
+rule:
+  pattern: AddWarmupProcess($$$ARGS)
+files:
+- '**/warmup_manager.cpp'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 精准匹配不带 Locked 后缀的错误调用；修复后代码统一改为 AddWarmupProcessLocked，0 命中。若希望在其它仓库推广此经验，可放宽
+  files 为 **/*.cpp 并配合 pattern 排除 *_Locked 调用。
+id: r-cpp-g9ffe48
+severity: warning

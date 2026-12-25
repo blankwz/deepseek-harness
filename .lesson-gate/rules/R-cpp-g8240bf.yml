@@ -1,0 +1,25 @@
+language: cpp
+message: qToBigEndian 的目标缓冲区被 reinterpret_cast 成与实际元素类型不符的指针（如把 std::string 的 char
+  缓冲区强转成 uint16_t*），会命中按更大宽度整体写入的重载，导致静默的错误编码。C 风格/reinterpret_cast 强转绕过类型系统，编译器无法发现类型不匹配。应将缓冲区类型与写入宽度保持一致（如改用
+  uint8_t* 或固定大小 uint8_t 数组直接传入）。
+rule:
+  pattern: qToBigEndian($$$ARGS, reinterpret_cast<uint16_t*>($$$PTR))
+files:
+- '**/*.cpp'
+- '**/*.cc'
+- '**/*.cxx'
+- '**/*.h'
+- '**/*.hpp'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 规则只抓 qToBigEndian 第二实参为 reinterpret_cast<uint16_t*>(...) 的调用：修复前的写法命中，修复后改用
+  uint8_t* 不命中。若项目里还有其他宽度（uint32_t/uint64_t）的同类错误，可按需复制规则并替换类型。
+id: r-cpp-g8240bf
+severity: warning
+constraints:
+  ARGS:
+    regex: .*

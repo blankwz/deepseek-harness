@@ -1,0 +1,20 @@
+language: c
+message: TIME_ZONE_INFORMATION.StandardName 是本地化显示字符串，随 OS 显示语言变化，写入 unattend.xml
+  <TimeZone> 后在非英文系统上不是合法时区键名。请改用 GetDynamicTimeZoneInformation + DYNAMIC_TIME_ZONE_INFORMATION.TimeZoneKeyName，它提供稳定的非本地化注册表键名。
+rule:
+  any:
+  - pattern: wchar_to_utf8($TZ.StandardName)
+  - pattern: GetTimeZoneInformation($$$ARGS)
+files:
+- '**/*.c'
+- '**/*.h'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 两条窄模式：StandardName 的本地化字段取值，以及过时的 GetTimeZoneInformation 调用。修复后代码使用 GetDynamicTimeZoneInformation
+  与 TimeZoneKeyName，均不会命中；未使用 constraints（上一版失败原因：constraints 不是规则节点内的合法字段）。
+id: r-cpp-gefbb2f
+severity: warning

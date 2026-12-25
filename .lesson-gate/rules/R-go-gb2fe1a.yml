@@ -1,0 +1,24 @@
+language: typescript
+message: denylist 里的 `x-b3-*`/`nats-*` 头被逐个硬编码成字符串字面量，新增同类头会被遗忘（security-by-hand-enumeration）。应改为用前缀规则（如
+  `['x-b3-', 'nats-']` + startsWith）或从常量枚举（`Object.values(...)`）派生，使新头自动被排除。
+rule:
+  all:
+  - pattern: new Set<string>($$$ITEMS)
+  - has:
+      kind: string
+      regex: '[''"]?(x-b3-|nats-)'
+      stopBy: end
+files:
+- '**/*.ts'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 命中在 Set 字面量中硬编码的 `x-b3-*` / `nats-*` 字符串。修复后的文件不会命中：`HEADER_DENYLIST` 的 Set
+  已改为展开 `Object.values(JetstreamHeader)` 等枚举，不含这些字面量；而 `DENIED_HEADER_PREFIXES` 中的
+  `'x-b3-'`、`'nats-'` 位于普通数组而非 `new Set<string>` 中，同样不命中。
+id: r-go-gb2fe1a
+severity: warning

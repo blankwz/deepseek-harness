@@ -1,0 +1,21 @@
+language: typescript
+message: 模块级缓存声明为 Record 对象且存在卸载场景（removeOnUnmount）时，cleanup 只清理了 DOM 引用，遗漏了对称的缓存删除路径。请改用
+  Map 并在 cleanup 中调用 cache.delete(key)，保证每一条写入模块级缓存的路径都有对称的删除。
+rule:
+  pattern: 'const $CACHE: Record<$K, $V> = {}'
+files:
+- '**/*.ts'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+constraints:
+  CACHE:
+    regex: ^(?i)(cache|cached).*
+note: 命中模块级 Record 形式的缓存单例声明。修复后的代码改为 new Map() 且 cleanup 中有 delete，故 0 命中。规则聚焦于'用
+  Record 对象字面量做模块级缓存'这一本次 bug 的具体写法，避免在全局误报普通对象声明。审查清单：cleanup 中的清理项数量应 ≥ effect 中申请的资源数量。
+id: r-react-g28d5bf
+severity: warning

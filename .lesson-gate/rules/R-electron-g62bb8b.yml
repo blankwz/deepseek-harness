@@ -1,0 +1,20 @@
+language: javascript
+message: 动态拼接的 require(path.join(dir, file)) 无法被打包器静态分析，模块不会被打进 bundle；且 fs.readdirSync
+  依赖的物理目录在 asar 打包后布局改变（__dirname 指向 app.asar 内部，'../' 关系失效），导致打包后运行时报错。应改为：1) 用常量字符串前缀拼接
+  require，如 require('../NeteaseCloudMusicApi/module/' + file)，让打包器能静态分析；2) 通过探测 app.asar（如
+  process.mainModule.filename.indexOf('app.asar')）在 dev 与打包态切换 base 路径；3) 构建配置中把运行时按需读取的目录显式
+  copy 进产物。
+rule:
+  pattern: require(path.join($$$ARGS))
+files:
+- '**/*.js'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 只命中 require 的参数是 path.join(...) 动态拼接调用的写法（打包器无法静态分析）。修复后所有 require 均改为字符串字面量或字符串拼接（require('../NeteaseCloudMusicApi/module/'
+  + file)），不会命中本规则。
+id: r-electron-g62bb8b
+severity: warning

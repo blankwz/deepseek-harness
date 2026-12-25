@@ -1,0 +1,26 @@
+language: javascript
+message: '不要在 Vite 的 define 里整体替换 process.env：define 是编译期文本替换，''process.env'': <单个值>
+  会把代码里所有 process.env 标识符替换成这个值，其余环境变量全部静默丢失，运行时以 undefined 泄漏。请改为扁平、具名的全局常量（如 __SIGNAL_SERVER_URL__:
+  JSON.stringify(env.VITE_SIGNAL_SERVER_URL)）或逐项展开，代码里直接引用这些常量。'
+rule:
+  kind: pair
+  has:
+    field: key
+    pattern: '''process.env'''
+  not:
+    has:
+      field: value
+      kind: object
+files:
+- '**/vite.config.*'
+- '**/vitest.config.*'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: '修复后的写法 value 是对象字面量（kind: object，即使它仍然整体覆盖 process.env，也是本次刻意保留的形态）；本规则只命中
+  value 为非对象（如标识符 env、JSON.stringify(...) 等）的整体替换写法，因此修复后文件 0 命中。'
+id: r-react-g1d68f0
+severity: warning

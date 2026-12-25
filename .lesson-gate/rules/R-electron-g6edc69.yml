@@ -1,0 +1,19 @@
+language: typescript
+message: Agent 提供的表达式被编译为 new Function，它在宿主全局作用域执行，作用域链可达宿主全局对象：表达式里写 this.constructor.constructor('return
+  process')().env 即可逃逸伪沙箱并泄露 secrets。请改为真正的 VM 隔离：数据先 JSON.stringify 放进 Object.create(null)
+  的沙箱，用 vm.runInNewContext 执行并设 timeout；同时报告返回前要用本次运行收集到的 secret 集合对整个报告做深脱敏（redactSecretsDeep），不能只依赖个别出口的脱敏。
+rule:
+  pattern: const $FN = new Function($$$ARGS)
+files:
+- '**/*.ts'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 命中所有用 new Function 动态编译函数（尤其是编译 agent/用户提供的表达式）的写法；修复后文件使用 vm.runInNewContext
+  的 runPredicate 不再包含 new Function，因此 0 命中。
+id: r-electron-g6edc69
+severity: warning

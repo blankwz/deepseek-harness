@@ -1,0 +1,23 @@
+language: typescript
+message: 运行时动态 import 指向 .ts 配置文件：发布后以纯 node 执行时走原生 ESM loader，只能加载 JS，无法转译 TS（本地
+  tsx/vitest 全绿只是环境差异）。请按扩展名分流：.ts 用 tsx 的 tsImport 等显式加载器，JS 用 import(pathToFileURL(p).href)，并封装成单一模块供所有调用点复用。
+rule:
+  pattern: await import($P)
+files:
+- '**/*.ts'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 约束 $P 只允许单个变量名且不含 URL/pathToFileURL 相关字样，因此修复后的 loadConfig(configPath)（封装函数调用）与
+  import(pathToFileURL(p).href)（成员/调用表达式，非裸标识符）均不会命中。
+id: r-electron-g95ae22
+severity: warning
+constraints:
+  P:
+    regex: ^[A-Za-z_$][A-Za-z0-9_$]*$
+    not:
+      regex: ^(mod|module|URL|url|href)$

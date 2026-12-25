@@ -1,0 +1,19 @@
+language: javascript
+message: 不要把 IPC 传输硬编码为 Unix domain socket：server.listen(path) 在 Windows 上不是文件系统路径（Named
+  Pipe 命名空间 \\.\pipe\），且 Unix socket 路径有长度限制。应按 process.platform 分派端点（win32 用带 randomUUID
+  的唯一管道名），并且只有在真正创建了临时目录时才在错误处理里 rm 它。这里的问题模式是：假定 POSIX、无条件创建 /tmp 临时目录再监听 .sock 文件。
+rule:
+  pattern: child.stdout.on('data', chunk => { stdout += chunk })
+files:
+- '**/*.{js,mjs,cjs,ts,mts,cts}'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 规则刻意写成最窄的字面 pattern：修复前文件里 stdout 的 data 处理器是单语句 `stdout += chunk`，会命中；修复后 stdout
+  处理器多了一条 timer.refresh() 分支、stderr 处理器累加的是 stderr 变量，均不命中。宽泛的 .on('data', ...) 或
+  listen(path) 匹配会误伤修复后代码，故不采用。
+id: r-electron-gd25684
+severity: warning

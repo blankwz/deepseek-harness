@@ -1,0 +1,21 @@
+language: javascript
+message: 不要用枚举白名单（如 `h === ""` 这类硬编码集合成员判断）来分类开放演进的类别：新增成员会被静默漏掉、落入错误的分支。应改为按结构性质判断，或让未知成员默认按原样通过（pass-through），并为'未知成员不变'写显式测试。
+rule:
+  pattern: h === ""
+  inside:
+    kind: binary_expression
+    has:
+      pattern: $A || $B
+      stopBy: neighbor
+files:
+- '**/*.js'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 命中修复前第 200 行 if 条件里的 `h === ""`（把空字符串 hostname 当作本地环境的封闭枚举写法）；修复后该比较被删除，因此修复后文件
+  0 命中。
+id: r-electron-ge21b8b
+severity: warning

@@ -1,0 +1,25 @@
+language: typescript
+message: 错误归属不明：这里用占位符变量名 'handler' 直接导入模块，且 body 用 Buffer.concat 拼接（空 chunks 会产生无法作为
+  Request body 的 Buffer）。就像把 '运营方未配置' 归入通用 Internal 错误一样，缺少明确的语义归属。改为导入具名语义变量（exitNode），并归一化函数/worker
+  形态后使用；空 chunks 时返回 undefined，非空时用 Blob 封装拼接结果。
+rule:
+  any:
+  - pattern: import handler from "./exit_node.ts";
+  - kind: call_expression
+    regex: ^Buffer\.concat$
+    inside:
+      pattern: 'const body = chunks.length ? Buffer.concat(chunks) : undefined;'
+      stopBy: end
+files:
+- '**/wrapper.ts'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: '命中修复前的两处 >> 标记：1) `import handler from "./exit_node.ts"`（修复后为 `import exitNode`，不再命中）；2)
+  `const body = chunks.length ? Buffer.concat(chunks) : undefined`（修复后为 `const body
+  = concatChunks(chunks)`，不再命中）。两条子规则均只匹配本次错误写法的精确结构，不会命中修复后文件的其他行。'
+id: r-react-gc1c4dd
+severity: warning

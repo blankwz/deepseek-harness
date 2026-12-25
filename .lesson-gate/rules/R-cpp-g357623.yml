@@ -1,0 +1,19 @@
+language: cpp
+message: 条件里写成了 `!Func(...) == -1`：`!` 优先级高于 `==`，取反作用于整个返回值（转为 bool 后取反，恒为 true/false），再与
+  -1 比较恒为 false，逻辑恒假且类型错误。应直接比较返回值：`if (Func(...) == ERR_SENTINEL)`，或先把返回值存入变量再判断。
+rule:
+  pattern: '!$F($$$A) == -1'
+files:
+- '**/*.cpp'
+- '**/*.cc'
+- '**/*.h'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: pattern 直接匹配「对函数调用取反再与 -1 比较」这一结构；修复后的写法是 `ReadLen(NULL) == READINT_ERR`，不含
+  `!` 与字面量 `-1`，不会被命中。
+id: r-cpp-g357623
+severity: warning

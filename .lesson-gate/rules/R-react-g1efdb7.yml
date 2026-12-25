@@ -1,0 +1,22 @@
+language: typescript
+message: 不要用『有效性启发式』覆盖用户持久化的 UI 状态：把 stored <= half（或 current < half）判为 stale 并在 mount/resize
+  时自纠正为近全屏宽，等于把默认值从 520px 悄悄改成 96% 窗宽，且用户无法保持窄面板。正确做法：存储值合法就尊重，只在缺失/非法时用默认值并 clamp（Math.min(stored,
+  maxPaneWidth())），不要做任何 resize/mount 的自纠正覆盖。
+rule:
+  any:
+  - pattern: const widenIfStale = $$$REST
+  - pattern: if (!Number.isFinite($S) || $S < $MIN || $S <= $HALF) return $WIDE
+files:
+- '**/*.ts'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 双模式：命中 ① 名为 widenIfStale 的 resize 自纠正回调（应监听用户偏好而非覆盖它），② loadWidth 里用 `stored
+  <= half` 启发式把合法存储值判 stale 的分支。修复后代码只有两条件的 if（无 `<= half` 分支）且无 widenIfStale，因此 0
+  命中；两种写法都是窄匹配，不会在其他仓库误报正常的 resize 监听或合法性校验。
+severity: warning
+id: r-react-g1efdb7

@@ -1,0 +1,26 @@
+language: typescript
+message: 把用户内容 parseOption 后仅经 echartsConfig 业务加工就直接 setOption：ECharts option 的 tooltip
+  formatter/renderMode、dataView.lang、link/sublink 等字符串字段会流入 innerHTML 写入或导航 API，构成
+  XSS 注入面。解析器（JSON5）只保证语法合法，不净化内容。请在 setOption 前插入同步净化层 sanitizeOption：link/sublink
+  用 URL 解析做协议白名单（http/https/mailto/tel），tooltip 强制 renderMode:'richText'，dataView.lang/title
+  等进 innerHTML 的字段一律 escapeHtml。
+rule:
+  any:
+  - pattern: const $OPT = echartsConfig($$$ARGS)
+  - pattern: const $OPT = echartsConfig!($$$ARGS)
+  not:
+    inside:
+      pattern: sanitizeOption(echartsConfig($$$ARGS), $$$REST)
+      stopBy: end
+files:
+- '**/*.{ts,tsx,js,jsx}'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 规则刻意收窄到『裸调 echartsConfig 得到 options 变量、且未被 sanitizeOption 包裹』这一错误链路的赋值点（修复后
+  sanitizeOption! 包裹 echartsConfig，不会命中）；其余 import/observer/init 代码与本安全问题无关，不纳入匹配。
+id: r-react-g077953
+severity: warning

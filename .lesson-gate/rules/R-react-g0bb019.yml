@@ -1,0 +1,22 @@
+language: typescript
+message: 手写滚动判断用了魔数 42 和 scrollTop 符号翻转（scrollTop = scrollTop * -1），语义不清且与布局强耦合：换布局或初始布局未稳定（scrollHeight
+  为过渡值）时条件即失效。请用标准几何属性表达'滚动到顶部'语义：const scrollTop = Math.abs(this.scrollTop); const
+  isAtTop = this.clientHeight + scrollTop + topDelta >= this.scrollHeight;，初始触发改用
+  requestAnimationFrame(() => el.trigger('scroll')) 等布局稳定后再执行。
+rule:
+  any:
+  - pattern: $A + 42 > $B - $C
+  - pattern: $V = $V * (-1)
+  - pattern: $V = $V * -1
+files:
+- '**/*.ts'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 命中魔数 42 的滚动判断与手工符号翻转两种反模式；修复后代码用 Math.abs/topDelta 命名变量表达语义，不会被命中。
+id: r-react-g0bb019
+severity: warning

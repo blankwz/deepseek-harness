@@ -1,0 +1,20 @@
+language: c
+message: 无数据/无效输入被静默钳位成一个确定的极端结果：这里在弱序 CPU 的原子回退路径上，仅用编译器屏障 (osal_compiler_barrier)
+  代替真正的内存栅栏，就把『什么都不知道』(order==mo_Relaxed 之外的排序需求) 当成了『已满足』——与评分函数把空输入 clamp 成极端分数是同一类错误。修复：先施加真正的内存栅栏
+  (osal_memory_fence / osal_fence_producer/consumer) 再访问 p->weak，即先做有效性前提，再做实际操作；不要用轻量替代品把『缺失的保证』伪装成『已满足的保证』。
+rule:
+  pattern: "if ($ORDER != mo_Relaxed)\n  osal_compiler_barrier();"
+files:
+- '**/*.c'
+- '**/*.h'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 命中修复前 mdbx.c 中 4 处『if (order != mo_Relaxed) osal_compiler_barrier();』（152、170、212、320
+  行附近）：它们用仅编译器屏障替代真实内存栅栏，随后直接访问 p->weak。修复后版本已改为 osal_memory_fence(order, ...) 先行，此模式
+  0 命中。规则刻意收窄到该确切写法（!= mo_Relaxed + 紧随的编译器屏障），避免误报其它合法的编译器屏障用法。
+id: r-cpp-gc532aa
+severity: warning

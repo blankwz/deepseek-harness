@@ -1,0 +1,11 @@
+language: c
+message: '条件编译分支里手写的 `if (order != mo_Relaxed) osal_compiler_barrier();` 属于默认构建不编译的
+  fallback 路径：重构/改名不会触及 #ifdef 分支，CI 也不编译它，于是静默 bit-rot。正确做法是不要在 #else 分支里内联手写屏障逻辑，而是收敛到统一的
+  osal_memory_fence(order, write) 抽象（用 `(order) > mo_Relaxed` 区分），并为每个非默认配置（如 !MDBX_HAVE_C11ATOMICS、!MDBX_64BIT_ATOMIC）添加一个
+  build-only 编译单元并加入 CI 矩阵，保证该分支至少被编译一次。'
+rule:
+  pattern: if ($ORDER != mo_Relaxed) osal_compiler_barrier();
+note: '命中 #else /* !MDBX_HAVE_C11ATOMICS */ 等未编译 fallback 分支中手写的 `!= mo_Relaxed` +
+  osal_compiler_barrier() 组合；修复后代码统一走 osal_memory_fence 宏并改用 `(order) > mo_Relaxed`，不再命中。该模式只存在于低频条件编译路径，不会在正常代码里误报。'
+id: r-cpp-g1de441
+severity: warning

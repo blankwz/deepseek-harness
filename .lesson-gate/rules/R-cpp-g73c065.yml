@@ -1,0 +1,33 @@
+language: cpp
+message: 用解码后的值是否为空（!x.empty()）当作参数是否出现的判定，并在同一个 if 里耦合安全告警：RFC 2231 允许 filename*=utf-8''
+  这样的合法空值，空值路径会绕过校验。应在解析期用独立的布尔标志（param_seen = true）记录'参数出现过'，告警用该布尔判定（if (param_seen
+  && ...)），赋值/副作用单独用值非空判定，二者分开存、分开判。
+rule:
+  pattern: if ($COND) { $$$ }
+  has:
+    stopBy: end
+    pattern: if ($INNER) { $$$ }
+    has:
+      stopBy: end
+      pattern: m_flag_invalid_part = 1
+constraints:
+  COND:
+    pattern: '!$X.empty()'
+  INNER:
+    pattern: $Y.empty()
+files:
+- '**/*.cc'
+- '**/*.cpp'
+- '**/*.h'
+- '**/*.hpp'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+severity: warning
+note: 命中形态：外层 if 以 !X.empty() 为条件（用值非空代理'参数出现过'），且其体内嵌套 if (Y.empty()) 并设置 m_flag_invalid_part（安全告警与赋值耦合在同一分支）。修复后代码中外层
+  if (!m_mpp->m_filenameStar.empty()) 只做赋值、告警已拆到 filename_star_seen 布尔判定的独立 if 中，不再满足'外层
+  !x.empty() 的体内嵌套 empty 判定并置 flag'的结构，故 0 命中。
+id: r-cpp-g73c065

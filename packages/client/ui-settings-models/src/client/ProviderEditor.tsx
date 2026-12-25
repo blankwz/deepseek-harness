@@ -33,7 +33,7 @@ import { RetryPolicyEditor, retryPolicyDefaults, retryPolicyFailure } from './Re
 import styles from './ModelsSection.module.css'
 
 /** Per-adapter-family curated field sets (unknown namespaces get the hint alone). */
-type EditorLayout = 'deepseek' | 'pi-ai' | 'unknown'
+type EditorLayout = 'deepseek' | 'pi-ai' | 'magpie' | 'unknown'
 
 /** Why a save stopped. */
 interface SaveFailure {
@@ -162,6 +162,7 @@ export function pathOps(
 function layoutOf(ns: string): EditorLayout {
   if (ns === 'llm-deepseek') return 'deepseek'
   if (ns === 'llm-pi-ai') return 'pi-ai'
+  if (ns === 'llm-magpie') return 'magpie'
   return 'unknown'
 }
 
@@ -231,7 +232,7 @@ export function ProviderEditor(props: ProviderEditorProps): ReactNode {
   // Only the pi-ai layout has a per-route protocol for the read to find, and
   // it rehydrates the whole section schema, so the other layouts skip it.
   const protocols = useMemo(
-    () => layout === 'pi-ai' ? protocolChoices(namespace, settingsPath, schema) : [],
+    () => layout === 'pi-ai' || layout === 'magpie' ? protocolChoices(namespace, settingsPath, schema) : [],
     [layout, namespace, settingsPath, schema],
   )
 
@@ -323,7 +324,7 @@ export function ProviderEditor(props: ProviderEditorProps): ReactNode {
     const profileDraft = clearsDerivedRef ? schema.deletePath(draft, ['apiKeyEnv']) : draft
     // A pi-ai profile names the conventional reference only when this page is
     // about to store a key. Otherwise the provider keeps its native auth path.
-    const next = layout === 'pi-ai' && stringAt(profileDraft, 'apiKeyEnv') === undefined
+    const next = (layout === 'pi-ai' || layout === 'magpie') && stringAt(profileDraft, 'apiKeyEnv') === undefined
       && stringAt(schema.getPath(namespace.base, settingsPath), 'apiKeyEnv') === undefined && keyValue.length > 0
       ? schema.setPath(profileDraft, ['apiKeyEnv'], keyRef)
       : profileDraft
@@ -486,11 +487,12 @@ export function ProviderEditor(props: ProviderEditorProps): ReactNode {
    * narrowed so the per-family branches below are total: an unknown namespace
    * renders the hint instead and never reaches this body.
    */
-  const curatedFields = (family: 'deepseek' | 'pi-ai'): ReactNode => {
+  const curatedFields = (family: 'deepseek' | 'pi-ai' | 'magpie'): ReactNode => {
     // What a hand-declared route names for itself and nothing else can supply.
     // A whole-section `llm-deepseek` profile is a composition fact with no
     // per-route identity for its schema to carry, hence the family test.
     const ownsIdentity = family === 'pi-ai' && props.declared === true
+    const ownsProtocol = ownsIdentity || family === 'magpie'
     const customModels = schema.getPath(draft, ['models'])
     const modelsOverridden = schema.hasPath(draft, ['models'])
     const models = modelDrafts(modelsOverridden ? customModels : inheritedModels())
@@ -560,24 +562,26 @@ export function ProviderEditor(props: ProviderEditorProps): ReactNode {
                     defaultMaxTokens={typeof defaultMaxTokens === 'number' ? defaultMaxTokens : undefined}
                   />
                 )
-                : (
-                  <ModelListEditor
-                    {...catalogProps}
-                    catalogProvider={props.declared === true ? undefined : props.provider}
-                    reasoningLevels={reasoning.levels}
-                    reasoningLevelsOnly={reasoning.levelsOnly}
-                    defaultInput={Array.isArray(defaultInput) ? defaultInput : undefined}
-                    probe={probe}
-                    probeBlocked={keyRemoval !== undefined ? 'keyRemovePending' : shownKeyFailure}
-                    operations={operations}
-                    onBusyChange={setListBusy}
-                  />
-                )}
+                : family === 'magpie'
+                  ? null
+                  : (
+                    <ModelListEditor
+                      {...catalogProps}
+                      catalogProvider={props.declared === true ? undefined : props.provider}
+                      reasoningLevels={reasoning.levels}
+                      reasoningLevelsOnly={reasoning.levelsOnly}
+                      defaultInput={Array.isArray(defaultInput) ? defaultInput : undefined}
+                      probe={probe}
+                      probeBlocked={keyRemoval !== undefined ? 'keyRemovePending' : shownKeyFailure}
+                      operations={operations}
+                      onBusyChange={setListBusy}
+                    />
+                  )}
               <FoldSection title={t('customized')} open={customizedOpen} onToggle={setCustomizedOpen}>
                 {/* The name and the protocol are the create card's two remaining
                     profile fields; a route the adapter ships defaults both from
                     its catalog entry and neither belongs on its card. */}
-                {ownsIdentity
+                {ownsProtocol
                   ? (
                     <div className={styles['field']}>
                       <span className={styles['fieldLabel']}>{t('customDisplayName')}</span>
@@ -622,7 +626,7 @@ export function ProviderEditor(props: ProviderEditorProps): ReactNode {
                 </div>
                 {/* The protocol sits beside the endpoint it describes, as it does
                     on the create card. */}
-                {ownsIdentity
+                {ownsProtocol
                   ? (
                     <div className={styles['field']}>
                       <span className={styles['fieldLabel']}>{t('customApi')}</span>

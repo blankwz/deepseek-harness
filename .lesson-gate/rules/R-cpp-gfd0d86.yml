@@ -1,0 +1,23 @@
+language: cpp
+message: 不要把行终止符硬编码为 '\r\n'：LF-only 文件（Linux 工具生成）会被漏计行数，且 i+1 越界读取是未定义行为。应以 '\n'
+  作为唯一行终止符（'\r' 视为可忽略字符），或在加载后先把 '\r\n' 归一化为 '\n'。
+rule:
+  any:
+  - pattern: FileRaw[$I] == '\r' && FileRaw[$I + 1] == '\n'
+  - pattern: (FileRaw[$I] == '\r' && FileRaw[$I + 1] == '\n') || $$$
+files:
+- '**/*.cpp'
+- '**/*.cc'
+- '**/*.cxx'
+- '**/*.h'
+- '**/*.hpp'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: "只捕获「FileRaw[i]=='\r' && FileRaw[i+1]=='\n'」这一双字节换行判定及其带 || 的组合条件；修复后仅判断 '\n\
+  '，不会被命中。此检测同时覆盖越界读 i+1 的隐患（当最后一字节是 '\r' 时 FileRaw[i+1] 越界）。"
+id: r-cpp-gfd0d86
+severity: warning

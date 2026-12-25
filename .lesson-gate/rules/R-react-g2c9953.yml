@@ -1,0 +1,19 @@
+language: typescript
+message: useMemo 依赖只列了 columnResizing/columnSizing，但计算体通过 table.getFlatHeaders() 的输出集合受
+  columnVisibility/columnOrder/columnPinning 影响；可见性变化不会触发重算，首渲染不可见的列永远没有 --header-<id>-size
+  变量。请把计算体内读取的所有 table.state.X 全部加入依赖数组（并去掉 exhaustive-deps 抑制注释，或注明完整覆盖的理由）。
+rule:
+  pattern: '[tableColumns, table.state.columnResizing, table.state.columnSizing]'
+files:
+- '**/*.ts'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 用 exact 3 元素数组 pattern 精确匹配错误写法的依赖数组：修复后的依赖数组是 6 个元素，不会被此 pattern 命中；同时把 columnVisibility
+  缺失这一根因固定在 pattern 结构里，避免在其他仓库乱报。
+id: r-react-g2c9953
+severity: warning

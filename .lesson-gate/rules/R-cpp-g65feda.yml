@@ -1,0 +1,21 @@
+language: c
+message: IOCP 重挂(rearm)待办放在进程级全局变量 write_rearm_fds/write_rearm_n，被 io-threads 共享导致竞争；fd
+  关闭后残留、fd 重用后旧 completion 作用到错误 socket。应把待重挂状态挂在事件循环的 apidata（per-loop）上，用 sockstate
+  的 WRITE_REARM_NEEDED 标志位 + write_rearm_pending 计数器做幂等 mark/clear（参考 mark_write_rearm/clear_write_rearm）。
+rule:
+  kind: identifier
+  regex: ^write_rearm_(fds|n|add|del)$
+files:
+- '**/*.c'
+- '**/*.h'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 全局 rearm 待办数组的任何定义、声明或调用都会命中（write_rearm_fds / write_rearm_n / write_rearm_add
+  / write_rearm_del）。修复后代码改用 per-loop 的 aeApiState.write_rearm_pending 计数器和 sockstate
+  上的 WRITE_REARM_NEEDED 标志，不再出现这些全局名字，因此修复后文件 0 命中。
+id: r-cpp-g65feda
+severity: warning

@@ -1,0 +1,27 @@
+language: typescript
+message: 绕过状态封装直接调用 setSize 修改窗口尺寸，会使 lockedSize 与实际窗口尺寸脱节（'锁定尺寸 === 当前尺寸'这一不变量被破坏，且破坏点与故障表现点相距很远）。所有改变受管状态的操作应统一走封装入口（如
+  api.resizeWindow），并在封装内部同步更新 this.lockedSize。
+rule:
+  all:
+  - pattern: $O.setSize($W, $$$REST)
+  - inside:
+      stopBy: end
+      has:
+        stopBy: end
+        pattern: const [$W] = $O.getSize()
+  - not:
+      inside:
+        stopBy: end
+        has:
+          stopBy: end
+          pattern: this.lockedSize = $$$S
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 规则只命中'同方法内先用 getSize 解构宽度、再裸调 setSize'且所在方法没有同步 this.lockedSize 的写法；修复后的方法内含
+  this.lockedSize 同步逻辑，因此 0 命中。
+id: r-electron-g92e1fb
+severity: warning

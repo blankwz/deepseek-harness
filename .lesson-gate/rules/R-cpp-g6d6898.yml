@@ -1,0 +1,20 @@
+language: c
+message: '非标准 MSVC 类型 `__int64` 在非 MSVC 编译器下不可用：条件 typedef 必须完整覆盖各平台（__int64 / long
+  long），且不应把同一类型在多个 #ifdef 分支重复定义成不同别名导致悬空引用；请统一收敛到一个头文件并在每个分支给出完整定义。'
+rule:
+  pattern: typedef __int64 $NAME;
+files:
+- '**/*.h'
+- '**/*.hpp'
+- '**/*.c'
+- '**/*.cpp'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 命中未做平台收敛的 MSVC 专有 __int64 直接 typedef；修复后文件中该写法已被移除（统一走 QWORD/INT64 平台分支），因此
+  0 命中。
+id: r-cpp-g6d6898
+severity: warning

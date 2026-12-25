@@ -1,0 +1,19 @@
+language: typescript
+message: 从目录 barrel ('.') 导入会形成循环依赖：barrel 同时 re-export 本文件和被本文件依赖的模块，运行时会出现 undefined
+  导出/初始化顺序错误（编译期不报错）。请改为直接从具体子模块导入，例如 './entities'；barrel 只用于向上层暴露，内部模块之间禁止互相经过 '.'。
+rule:
+  pattern: import { $$$NAMES } from '.'
+files:
+- '**/*.ts'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+- '**/index.ts'
+note: 命中所有在非 barrel 文件里通过 '.'（目录 barrel）进行命名导入的写法；从具体子路径（如 './entities'）导入的行不会被命中，修复后文件
+  0 命中。排除 index.ts 本身以免在 barrel 内误报。
+id: r-typescript-g7e318a
+severity: warning

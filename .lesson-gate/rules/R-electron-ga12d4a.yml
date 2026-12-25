@@ -1,0 +1,21 @@
+language: javascript
+message: IPC 鉴权直接把 getBackendUrl() 作为当前 origin 传给 trustedPage，写权限绑定在会级瞬态（后端 URL/页面状态）上：后端下线或页面导航后授权与真实编辑状态脱钩，要么拒绝合法草稿保存，要么放行过期缓存。应改为用
+  WeakMap 显式登记已验证的编辑文档（did-navigate/render-process-gone 时重置），离线保存只放行同一 frame 且 rootId/path/revision
+  匹配的续写，鉴权 origin 从登记记录推导而不是现场读取后端 URL。
+rule:
+  pattern: if (!trustedPage($EVENT, $WIN, getBackendUrl())) throw new Error($$$)
+  inside:
+    kind: arrow_function
+    stopBy: end
+files:
+- '**/*.js'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 只命中『trustedPage 现场用 getBackendUrl() 做鉴权』这一文档级授权缺失的写法；修复后版本传入的是从 WeakMap 登记记录推导出的
+  origin 变量，不会被命中。
+id: r-electron-ga12d4a
+severity: warning

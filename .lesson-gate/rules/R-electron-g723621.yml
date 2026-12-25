@@ -1,0 +1,20 @@
+language: javascript
+message: 不要把 'localhost' 当作服务地址来承载凭据：localhost 是名字不是地址，解析顺序由 resolver 决定（macOS 常先答
+  [::1]），且任何进程都可能先占端口并用 200 应答伪装成服务。发凭据的 URL 一律用显式 IP '127.0.0.1'，与服务绑定地址一致。
+rule:
+  kind: template_string
+  regex: '//localhost:'
+files:
+- '**/*.js'
+- '**/*.mjs'
+- '**/*.cjs'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 命中所有在模板字符串里用 localhost 作为 URL host 的写法（凭据 URL、控制台打印的链接、A2A 广告地址等）。修复后统一改为 127.0.0.1
+  字面量或 linkHost 变量，均不命中。
+id: r-electron-g723621
+severity: warning

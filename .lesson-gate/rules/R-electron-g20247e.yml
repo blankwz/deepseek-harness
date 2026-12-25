@@ -1,0 +1,26 @@
+language: javascript
+message: 遥测/同意开关直接渲染，没有用权威的运行环境事实（isPackaged）做门控：渲染进程不应凭 window.electronAPI 或 import.meta.env
+  猜环境，而应通过 IPC（如 useIsPackagedApp hook）拿到主进程单点判定的 isPackagedApp，并在打包环境下才渲染/启用遥测同意
+  UI。改为 `{isPackagedApp && (<Switch ... />)}`。
+rule:
+  all:
+  - pattern: <Switch checked={preferences.advanced?.shareAnonymousUsageData ?? false}
+      $$$ />
+  - not:
+      inside:
+        pattern: isPackagedApp && $$$
+        stopBy: end
+files:
+- '**/*.jsx'
+- '**/*.tsx'
+- '**/*.js'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+severity: warning
+note: 只命中未用 isPackagedApp 门控的遥测同意 Switch；修复后该 Switch 被包在 `isPackagedApp && (...)`
+  内，因 not-inside 条件不命中。若项目用了其他权威变量名（如 isPackaged），可相应调整 inside 的 pattern。
+id: r-electron-g20247e

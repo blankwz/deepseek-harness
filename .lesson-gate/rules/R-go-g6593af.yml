@@ -1,0 +1,19 @@
+language: typescript
+message: 事件信封（Envelope）的不变量必须在读取端强制执行：当 key 被擦除后，密封字段必须被替换为 ERASED 哨兵值，而不是原样读出。从 ./ports.ts
+  只做 `import type`（不引入 ERASED 常量）说明读取路径没有处理信封被擦除后的展示——请改为 `import { ERASED, type Envelope,
+  ... }` 并实现 redactPersonal：对每个 personal 字段，用 isEnvelope(v) && vault.isErased(v) 判断后写入
+  ERASED，保证所有读取方（write-side index、projector、stream inspection）都看不到残留明文。
+rule:
+  pattern: import type { $$$ } from "./ports.ts"
+files:
+- '**/personal-data.ts'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 规则刻意收窄到 personal-data.ts 中对 ports.ts 的 type-only 导入：这是读取路径缺少 ERASED 哨兵处理的唯一可见信号。修复后的导入包含
+  ERASED 且非 import type，不会命中；redactPersonal/personalDataStore 函数体本身在修复前后都存在，故不作为匹配目标，避免假警。
+id: r-go-g6593af
+severity: warning

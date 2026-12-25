@@ -1,0 +1,19 @@
+language: javascript
+message: 用户可见文案硬编码在 JSX 中（绕过了 i18n 资源文件），会导致非中文用户看到中文文案。请将文案收进 i18n 资源文件并用 t() 引用，例如
+  <li>{t('app.error.check_backend')}</li>。
+rule:
+  kind: jsx_text
+  regex: '[\u4e00-\u9fff]'
+files:
+- '**/*.jsx'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 只匹配 JSX 文本节点中出现 CJK 字符的情况；修复后文案全部变为 {t('...')}，不再有含中文的 jsx_text 节点，因此 0 命中。此规则天然抓不住测试侧
+  addResourceBundle 打补丁的问题，那部分建议另用规则匹配 i18n.addResourceBundle 调用。
+id: r-react-g2ee27a
+severity: warning

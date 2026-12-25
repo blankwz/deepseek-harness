@@ -1,0 +1,24 @@
+language: typescript
+message: 路径分隔符硬编码：用 includes/endsWith 匹配含 '/' 的字符串字面量来判断路径，但路径可能由 path.join() 生成（Windows
+  上分隔符是 '\'），导致静默匹配失败。修复：匹配前先归一化（dir.replace(/\\/g, '/')），或用 path.relative/path.sep
+  等平台无关 API 按段比较。
+rule:
+  pattern: $DIR.includes($A) || $DIR.endsWith($B)
+files:
+- '**/*.ts'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 刻意匹配『includes(...) || endsWith(...)』这种对同一硬编码斜杠路径的双重判断结构：这是修复前的原始写法；修复后改为先 replace(/\\/g,'/')
+  再单个 includes，不再含 || 结构，故 0 命中。约束保证参数是含 '/' 的路径风格字面量，避免对普通子串判断误报。
+id: r-typescript-g856842
+severity: warning
+constraints:
+  A:
+    regex: \.[a-zA-Z0-9_-]+/[a-zA-Z0-9_-]+
+  B:
+    regex: \.[a-zA-Z0-9_-]+/[a-zA-Z0-9_-]+

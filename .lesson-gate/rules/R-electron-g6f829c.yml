@@ -1,0 +1,31 @@
+language: typescript
+message: 'session.fromPartition 使用「非 persist: 前缀 + randomUUID()」拼出的 partition 是纯内存会话且
+  ID 每次启动都随机，数据永远不会持久化。要跨进程复用请使用确定性 key 并加 persist: 前缀（如 ''persist:electron-authenticated-''
+  + key），只有真正需要一次性会话时才用随机 ID。'
+rule:
+  any:
+  - kind: call_expression
+    has:
+      field: arguments
+      kind: arguments
+      has:
+        kind: binary_expression
+        has:
+          field: right
+          pattern: randomUUID()
+          stopBy: neighbor
+      stopBy: neighbor
+files:
+- '**/*.ts'
+- '**/*.tsx'
+- '**/*.js'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: '仅命中形如 session.fromPartition(''<非 persist: 前缀>'' + randomUUID()) 的字符串拼接；修复后的持久化分支使用
+  persist: 前缀（被负向正则排除）且以变量 key 拼接，一次性分支是三元表达式分支，不会命中。'
+id: r-electron-g6f829c
+severity: warning

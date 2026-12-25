@@ -1,0 +1,21 @@
+language: typescript
+message: Enumerate children via branches instead of notes (`getChildBranches`/`getVisibleChildBranches`)
+  so payload rows can be filtered by branch and stay consistent with what a shared
+  page lists; deriving children from notes (`getChildNotes`) loses branch-level control.
+rule:
+  any:
+  - pattern: '$N instanceof BNote ? $N.getChildNotes() : $N.getVisibleChildNotes()'
+  - pattern: notes.has($B.parentNoteId)
+files:
+- '**/*.ts'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: Targets the pre-fix child enumeration (instanceof ternary returning child notes)
+  and the parentNoteId membership check; the fixed code uses getChildBranches/getVisibleChildBranches
+  and isIncluded(branch.getNote()), which no longer match.
+id: r-electron-g90bb54
+severity: warning

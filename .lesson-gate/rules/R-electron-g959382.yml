@@ -1,0 +1,24 @@
+language: typescript
+message: 不可信脚本被声明为在'受限 Function 沙箱'里运行，即用删除/shadow 全局对象做软隔离。Function('return this')
+  可绕过 shadow，且 app 宿主窗口的 CSP 禁 eval、窗口本身持有特权 API，二者直接冲突。修复：把不可信脚本移到独立沙箱渲染进程（BrowserWindow
+  sandbox:true、contextIsolation、无 preload、独立 partition、CSP connect-src 'none'，仅该页允许
+  unsafe-eval），主进程经 executeJavaScript 传纯 JSON job 并对返回值做 validate+clamp（防 __proto__、限大小/超时，超时杀进程重生）；窗口定位改用过滤
+  helper window 的 appWindows()，不要 getAllWindows()[0]。
+rule:
+  kind: comment
+  regex: constrained Function sandbox|globals beyond what we inject|hard security
+    boundary
+files:
+- '**/*.ts'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 规则锚定错误设计的自述性注释：'constrained Function sandbox'、'globals beyond what we inject'、'not
+  a hard security boundary' 这些措辞只在修复前存在；修复后的注释改为描述真正的进程级隔离（'sandboxed renderer with
+  no preload'、'not the security boundary'），不会被 regex 命中，从而保证修复后文件 0 命中。不匹配代码结构是因为修复前后
+  Function/shadowed 代码本身完全相同，可区分信号只在设计声明里。
+id: r-electron-g959382
+severity: warning

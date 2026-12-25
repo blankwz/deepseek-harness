@@ -1,0 +1,22 @@
+language: c
+message: 非 C11 atomics 的回退路径里，把 `if (order != mo_Relaxed) osal_compiler_barrier();`
+  与弱访问 (p->weak) 手工拼在一起：barrier 与访存的相对位置在 load/store 两侧要求相反，极易放错且这类代码只有特定构建组合（如 MDBX_HAVE_C11ATOMICS=OFF）被编译时类型/正确性检查才会生效——未被
+  CI 编译的选项组合必然腐坏。修复方式：把顺序语义收敛进 osal_memory_fence，fence 内部区分 producer/consumer（osal_fence_producer/osal_fence_consumer），回退路径只调用
+  osal_memory_fence(order, true/false)，不再手写条件 barrier；同时为非默认组合增加 build-only、EXCLUDE_FROM_ALL
+  的 CI 编译单元，确保回退路径至少被一个配置编译。
+rule:
+  pattern: "if (order != mo_Relaxed)\n  osal_compiler_barrier();"
+files:
+- '**/*.c'
+- '**/*.h'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: '刻意收窄为『if(order != mo_Relaxed) 后紧跟 osal_compiler_barrier()』这一确切形态：修复后代码已改为在
+  osal_memory_fence 内部用 (order) > mo_Relaxed 判断并调用 osal_fence_producer/consumer，不再出现该形态；宏
+  #define 体内的旧写法因 tree-sitter-c 将 preproc_arg 视为原始文本、pattern 无法结构匹配，靠函数体内的同类实例覆盖。'
+id: r-cpp-g8fcd6d
+severity: warning

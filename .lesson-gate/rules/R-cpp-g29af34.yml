@@ -1,0 +1,11 @@
+language: cpp
+message: 错误：仅在可选的 pcre_extra（study 数据）存在时才应用 match_limit——当 pcre_study() 未生成增强结构（m_pce
+  == nullptr）时，整个匹配限制机制被跳过，安全限制失效。同时把匹配限制挂在『m_pce != nullptr && match_limit > 0』复合条件上属于在可选结构上调节必需设置。修复：无条件应用限制——无条件声明
+  `pcre_extra local_pce = {};`（零初始化），仅在 m_pce 非空时才拷贝其内容，条件只保留 `match_limit > 0`，并设置
+  local_pce.flags |= PCRE_EXTRA_MATCH_LIMIT。
+rule:
+  pattern: if (m_pce != nullptr && match_limit > 0) { $$$B }
+note: 通过匹配修复前的复合条件 `m_pce != nullptr && match_limit > 0` 精确命中错误写法；修复后的代码把条件拆成 `if
+  (match_limit > 0)` 和内层 `if (m_pce != nullptr)`，不再出现该复合条件，故 0 命中。
+id: r-cpp-g29af34
+severity: warning

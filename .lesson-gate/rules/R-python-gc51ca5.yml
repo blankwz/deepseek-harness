@@ -1,0 +1,18 @@
+language: typescript
+message: 这里把一个数据通道（stderr）完全吞掉了：empty arrow function 等价于『对这条 probe 保持沉默』——修复前把『没观察到输出』当作『没有值得处理的事』，属于把
+  absence-of-observation 当成安全信号。正确做法是消费该通道、提取其中确实出现的异常证据（如 proxyProblem(chunk.toString())）并在有正证据时上报；不要用空回调静默丢弃，也不要靠『没报错』推断一切正常。
+rule:
+  pattern: $CHILD.stderr?.on($EVENT, () => {})
+files:
+- '**/*.ts'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 规则刻意收窄到 `x.stderr?.on(EVENT, () => {})`：空回调 = 完全未消费 stderr 观测流。修复后的版本回调非空（解析
+  chunk、比对 lastProxyProblem、上报 onStatus），结构上不会命中；其他文件里非空的 stderr 处理器也不会误报。
+id: r-python-gc51ca5
+severity: warning

@@ -1,0 +1,24 @@
+language: typescript
+message: Go 服务层返回的 slice 若为 nil，经 Wails JSON 序列化会变成 null 而非 []；本次修复已在 Go 出口处做了 nonNil
+  归一化并重新生成 models.ts，旧命名空间下的模型类（如 tracking.VarianceReport / tracking.CapacityWeek）已迁移到
+  store 等新命名空间。继续引用旧命名空间会在运行时拿到 undefined。请改用重新生成后的类路径，并在消费 Go 返回的数组处保留对 null 的防御（如
+  `?? []`）。
+rule:
+  pattern: export class VarianceReport { $$$ }
+  inside:
+    pattern: export namespace tracking { $$$ }
+    stopBy: end
+files:
+- '**/wailsjs/**/*.ts'
+- '**/wailsjs/**/*.js'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 命中『修复前』models.ts 中仍位于旧 tracking 命名空间的 VarianceReport（同一时期 CapacityWeek 也从 tracking
+  迁至 store）；『修复后』文件中 VarianceReport 只出现在 store 命名空间，tracking 下不再含该类，因此 0 命中。若后续模型再次重新生成导致类名变化，请同步调整
+  pattern 中的类名。
+id: r-go-ge1c1a8
+severity: warning

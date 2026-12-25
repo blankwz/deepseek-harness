@@ -1,0 +1,26 @@
+language: typescript
+message: TLS 标志被静默丢弃：直接返回用户传入的 c.url 而没有根据 c.tls 把 redis:// 升级为 rediss://（或给 schemeless
+  URL 加上安全 scheme）。修复方式：提取一个唯一的、total 的归一化函数 applyTls(url, tls)（处理 redis://、rediss://、schemeless
+  三种输入形状），所有消费点统一调用它，例如 `if (c.url) return applyTls(c.url, c.tls === true)`，并集中测试。禁止在多个类/函数里内联复制各自的
+  URL 归一化逻辑。
+rule:
+  pattern: if ($C) return $V
+files:
+- '**/*.ts'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 规则窄化设计：只命中 `if (c.url) return c.url;` 这种『条件恰好是 c.url、返回值原样是 c.url（不含任何调用/归一化）』的写法。修复后的代码是
+  `if (c.url) return applyTls(c.url, c.tls === true)`，返回值文本不等于 c.url，因此 0 命中；applyTls
+  函数体内部的 return 也不符合该模式。仅在 ConnectionOptions 风格的连接配置消费处生效，避免在无关代码乱报。
+id: r-python-gd9da17
+severity: warning
+constraints:
+  C:
+    regex: ^c\.url$
+  V:
+    regex: ^c\.url$

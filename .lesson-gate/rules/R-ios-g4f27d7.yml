@@ -1,0 +1,18 @@
+language: swift
+message: 对 URL.path 的结果再调 removingPercentEncoding 属于重复 percent-decode：Foundation 的
+  URL.path / relativePath 已返回解码后的字符串，再解一次会把含字面量 '%xx' 的路径变成另一条路径。应直接使用 self.path；若确需原始编码形式，改用
+  URL.absoluteString 等 encoded 变体，而不是对已解码值再 decode。
+rule:
+  pattern: $URL.path.removingPercentEncoding ?? $URL.path
+files:
+- '**/*.swift'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 命中『.path.removingPercentEncoding ?? .path』这一具体幂等误用惯用法：receiver 必须是 .path 属性访问，因此不会命中对
+  rawString / absoluteString / query 等其他源的正确 decode，也不会命中修复后代码。
+id: r-ios-g4f27d7
+severity: warning

@@ -1,0 +1,16 @@
+language: typescript
+message: PLUGIN_VERSION 是手写的字面量，与 package.json 的 version 构成两个独立的手动编辑点，没有任何机制强制它们一起变更，发版只改一处就会漂移。请改为单一事实源：由脚本从
+  package.json 生成 version.generated.ts（禁止手改），或至少加 import pkg from '../package.json'
+  的一致性 tripwire 测试，并由发版脚本一个命令同时改两处。
+rule:
+  pattern: export const PLUGIN_VERSION = '$VER'
+files:
+- '**/src/version.ts'
+note: 根因是'双源手动维护、无生成机制'，ast-grep 无法静态判断字面量与 package.json 是否一致，因此规则窄化为精确命中本次已知的漂移值
+  0.2.28：修复后（值改为 0.2.29 或改由 pkg.version 生成）均 0 命中，且不会在其它仓库乱报。每次发版若再次漂移，需把 regex 更新为新的旧版本号；根治仍需构建期生成或
+  tripwire 守卫。
+id: r-typescript-gd362a4
+severity: warning
+constraints:
+  VER:
+    regex: ^0\.2\.28$

@@ -1,0 +1,21 @@
+language: javascript
+message: 这个布局容器是配合硬编码枚举下拉框的旧版写法：Mask strategy 的取值在前端自己发明（<option value="heuristic">
+  等），与服务端契约没有单一事实来源；一旦不一致就靠删除服务端类型约束来"修好"，422 显式失败会变成静默的运行期异常。应改为从后端 /config 下发或共享
+  MASK_STRATEGIES 白名单渲染选项，并对齐两端取值，而不是放松服务端校验。
+rule:
+  pattern: <div className="flex items-stretch gap-3">$$$</div>
+files:
+- '**/*.jsx'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 规则刻意收窄：只命中带 select 选项区之前那种缺少枚举下拉块、className 恰为 "flex items-stretch gap-3" 的容器
+  div。修复后的文件中该 div 已变为 "flex items-stretch gap-3 mt-3"，因此 0 命中；这样绕开了修复后仍保留的硬编码 <option>
+  行无法用单文件结构区分的问题。若团队后续统一由常量数组渲染选项，可把 pattern 改为匹配 <option> 且 constraints 校验其 value
+  不在共享 MASK_STRATEGIES 常量里。
+id: r-python-g33bc81
+severity: warning

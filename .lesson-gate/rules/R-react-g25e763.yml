@@ -1,0 +1,20 @@
+language: typescript
+message: '导出的 React hook 缺少显式返回类型：TypeScript 推断式返回类型会把实现细节当作公共 API 契约，函数体改一行，下游类型就悄悄漂移，types.ts
+  里的声明也无人强制对齐。请显式标注返回类型（如 `export function useShellOut(): ShellOutHandle`），并从 types.ts
+  导入/导出该类型，让实现与契约不符时在本文件编译期直接报错。'
+rule:
+  pattern: export function useShellOut() { $$$ }
+files:
+- '**/hooks/**'
+- '**/*.ts'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 'pattern 中函数签名不带返回类型注解，只能匹配未标注返回类型的 useShellOut 声明；修复后带 `: ShellOutHandle` 的写法结构不匹配，0
+  命中。规则刻意窄化到 useShellOut，避免在其他仓库误报普通函数。'
+id: r-react-g25e763
+severity: warning

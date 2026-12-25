@@ -1,0 +1,26 @@
+language: typescript
+message: Shell 注入风险：child_process 的 exec 会把整条命令交给 shell 解析，模板字符串插值中的外部数据（git 分支名、仓库
+  URL、目录名等）若含 `;`、`$()`、反引号等元字符会被当作代码执行，导致 RCE。不要因为来源是'本地 git'就认为可信——任何源自仓库内容/文件名/环境变量的字符串都是注入面。改用
+  execFile/spawn 走参数数组（argv），让 shell 元字符失去代码语义；必须用 shell 时先做白名单校验（如 re.fullmatch(r'[A-Za-z0-9._/\-]+',
+  v)）或 shlex.quote。
+rule:
+  pattern: exec($CMD)
+files:
+- '**/*.ts'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 只命中 exec(<插值的模板字符串>) 这种走 shell 且拼接了动态值的形态（本例中的 `exec(`git ... ${remoteName}
+  ${currentBranch}:main`)`、`exec(`git clone --depth 1 ${cloneUrl} ${targetDir}`)`
+  等）；纯字符串常量的 exec 调用与修复后的 execFile/runGit 参数数组写法均不会命中。
+id: r-go-g708bd2
+severity: warning
+constraints:
+  CMD:
+    kind: template_string
+    has:
+      kind: template_substitution

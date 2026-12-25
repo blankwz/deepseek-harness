@@ -1,0 +1,18 @@
+language: cpp
+message: 使用了陈旧的 id() 访问器获取模组标识符，而代码库规范的标识符是 mod_id()。两者语义可能已经分叉，编译器无法发现。请改用 mod->mod_id()，并把
+  id() 标记为 [[deprecated]] 或委托给 mod_id()。
+rule:
+  pattern: $OBJ->id().compare($$$ARGS)
+files:
+- '**/CrashAnalyzer.cpp'
+- launcher/diagnostics/**
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: pattern 精确匹配 ->id().compare(...) 调用链：修复后的 mod->mod_id().compare(...) 因方法名不同不会命中；name()/fileinfo()
+  也不命中。如仓库中其他类确有合法的 id().compare 用法，可再加 constraints 将 $OBJ 限定为 mod 变量。
+id: r-cpp-ga9f3a1
+severity: warning

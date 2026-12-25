@@ -1,0 +1,25 @@
+language: swift
+message: 'Disabled/inactive state is handled by fabricating a full error/output path
+  instead of skipping early. This is the Swift analog of declaring laziness but never
+  implementing the status-check contract: the ''off'' branch still pays the full cost
+  and the happy-path exit (early `return`) is missing. Restructure so the inactive/terminal
+  state exits immediately (e.g. `if case .completed = status { return }` and return/skip
+  before doing expensive work), rather than running through a `guard ... else` that
+  builds fake results/error messages for the disabled state.'
+rule:
+  pattern: guard case .completed = $STATUS else { $$$ }
+files:
+- '**/*.swift'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 'Narrowly targets the `guard case .completed = ... else { ... }` shape: the
+  before-code enters the expensive/fabricating branch via guard-else, while the fixed
+  code exits early with `if case .completed = status { return }` and additional early
+  `return` guards for inactive states, so the pattern matches only the erroneous control
+  flow.'
+id: r-csharp-gbe4852
+severity: warning

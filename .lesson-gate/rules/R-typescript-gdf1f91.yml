@@ -1,0 +1,20 @@
+language: typescript
+message: 不要用 process.argv.includes() 手工嗅探 CLI flag 来校验参数：argv 是 token 级的，同一语义有 --flag
+  value、--flag=value、缩写等多种拼写，includes 只覆盖一种，其余会静默绕过校验（不报错）。应通过解析器的 API 获取选项来源，如 commander
+  的 program.getOptionValueSource("flag") === "cli"。
+rule:
+  pattern: process.argv.includes($FLAG)
+files:
+- '**/*.ts'
+- '**/*.tsx'
+- '**/*.js'
+- '**/*.mjs'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 匹配所有对 process.argv 的直接字符串匹配嗅探（includes/startsWith 等 flag 手工解析）。修复后代码使用 program.getOptionValueSource(...)，不会命中本规则。
+id: r-typescript-gdf1f91
+severity: warning

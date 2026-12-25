@@ -1,0 +1,24 @@
+language: typescript
+message: 在 fs.readFile 的异步回调里使用 throw 无法被 Promise executor 外层的 try/catch 捕获：回调是异步执行的，try/catch
+  已经退出，同步 throw 会逃逸成 uncaughtException，且 Promise 永远不会 reject。请改为在回调内直接调用 reject(err)
+  并立即 return（如 `if (err) return reject(err)`），后续逻辑同理在每个失败分支 return。更好的做法是改用 fs/promises
+  或 util.promisify 消灭手工 Promise。
+rule:
+  pattern: throw $E
+  inside:
+    pattern: fs.readFile($$$ARGS)
+    stopBy: end
+files:
+- '**/*.ts'
+- '**/*.tsx'
+- '**/*.js'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 只捕获『在 fs.readFile 异步回调体内 throw』这一种危险写法：异步回调中的 throw 既不会被 executor 外层 try/catch
+  捕获，也不会触发 reject。修复后代码全部改用 reject(...)/try{reject} 方式，不含回调内 throw，因此 0 命中。
+id: r-typescript-g9e0ccc
+severity: warning

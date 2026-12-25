@@ -1,0 +1,36 @@
+language: javascript
+message: 'Writer/reader contract asymmetry, restated for this file: the harness object
+  still ships the drag-handle resize path but is missing the composer caret-follow
+  block that belongs right before it. Just like a reader that bypasses the config
+  seam, the consumer (paste / programmatic value set) is left with the textarea scrolled
+  to the top because nobody honors the ''caret at end must stay visible'' contract.
+  Fix by adding the composer block (grow: re-measure with a signature guard, height
+  auto -> scrollHeight capped by CSS max-height; attach: bind input/resize, follow
+  scrollTop only when ta.selectionEnd === ta.value.length) immediately before attachTerminalResize,
+  plus a regression test proving a large paste keeps the tail in view — without that
+  pin the addition is a refactor, not a fix.'
+rule:
+  kind: comment
+  regex: ^// Drag handle that resizes the terminal drawer
+  not:
+    follows:
+      stopBy: end
+      kind: pair
+      has:
+        kind: property_identifier
+        regex: ^composer$
+files:
+- '**/*.js'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 'Matches the ''// Drag handle that resizes the terminal drawer'' comment only
+  when no `composer: { ... }` property precedes it in the enclosing file, i.e. the
+  caret-follow block is missing (the bug). Once the composer block is added before
+  attachTerminalResize, the comment follows a `composer` pair and the rule goes silent,
+  so the fixed file scores 0 hits.'
+id: r-csharp-g972217
+severity: warning

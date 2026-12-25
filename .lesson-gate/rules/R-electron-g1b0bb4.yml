@@ -1,0 +1,13 @@
+language: typescript
+message: 可选上下文字段 display 声明为可选（display?），但消费端按必选使用 ctx.display.platform。一旦该处类型被放宽（any/泛型穿透），TS
+  不会报错，运行时在 app 级命令（不依赖窗口）处直接崩溃。改为可选链 ctx.display?.platform，或在入口收窄：if (!ctx.display)
+  throw ...；并考虑把'必选场景'拆成独立的窄类型而非共用同一宽类型。
+rule:
+  pattern: ctx.display.platform
+files:
+- '**/*.ts'
+- '**/*.tsx'
+note: 刻意保持窄匹配：只命中按必选读取 ctx.display.platform 的写法。修复后的 ctx.display?.platform 是带可选链的另一种
+  AST 结构，不会被此 pattern 命中；也不会波及其他字段或仓库里的正常访问。如需覆盖更多可选上下文字段，可在此模式基础上逐个补白名单。
+id: r-electron-g1b0bb4
+severity: warning

@@ -1,0 +1,16 @@
+language: javascript
+message: 不要通过 IPC 把剪贴板写入下沉到主进程：Electron 主进程 clipboard.write 在部分版本/平台（Windows）对 text/html
+  多格式写入存在静默失效——返回 ok 但系统剪贴板未更新，且只信任返回值无法察觉失败。改为在渲染层用 Async Clipboard API（navigator.clipboard.write
+  + ClipboardItem）一次写 text/html + text/plain 两个格式，并对失败给出用户可见反馈。
+rule:
+  pattern: await bridge.invoke('clipboard.write', $$$ARGS)
+files:
+- '**/*.js'
+- '**/*.ts'
+- '**/*.jsx'
+- '**/*.tsx'
+note: 精准命中渲染层经 bridge/IPC 调用主进程 'clipboard.write' 的写法。修复后的代码用 navigator.clipboard.write
+  / ClipboardItem，不含 bridge.invoke('clipboard.write', ...) 调用，因此 0 命中。如需覆盖其他 IPC 封装名，可扩展
+  pattern 或加 constraints 按调用方法名匹配。
+id: r-electron-g3385d7
+severity: warning

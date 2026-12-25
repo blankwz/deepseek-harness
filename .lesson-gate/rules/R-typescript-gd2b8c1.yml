@@ -1,0 +1,20 @@
+language: typescript
+message: cp.spawn 的 shell 选项会把 cmd+args 拼接后交给 shell 分词，路径含空格会被拆成多个参数（Windows 也不会自动加引号）。除非确实需要
+  shell 特性（管道/通配符/$VAR 展开且输入可信），否则请去掉 shell 选项，用 cp.spawn(cmd, args, opts) 的 execve
+  语义原样传参；确需 shell 时必须自行对含空格路径加引号。
+rule:
+  pattern: cp.spawn($CMD, $ARGS, { shell, $$$REST })
+files:
+- '**/*.ts'
+- '**/*.tsx'
+- '**/*.js'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: '匹配把变量 shell（如 let shell = process.env.SHELL || true）以对象字面量传给 cp.spawn 的写法；修复后第三参为
+  opts 标识符，不会命中。只抓这一种『无条件走 shell』的窄模式，避免在别的仓库误报显式 shell:false 或 shell: 字符串常量的合法用法。'
+id: r-typescript-gd2b8c1
+severity: warning

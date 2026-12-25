@@ -1,0 +1,23 @@
+language: cpp
+files:
+- '**/stack.cpp'
+rule:
+  any:
+  - pattern: std::unordered_set<int> nodeSeen;
+  - pattern: while ($$$C) { $$$B }
+    has:
+      stopBy: end
+      all:
+      - pattern: 'for (int $N : nodeOrder) { $$$F }'
+      - pattern: emitted.count(node)
+message: 两处接口/算法假设不匹配的旧实现：(1) 用 std::unordered_set 只记录 '是否见过'，无法保留首次出现的顺序——应改用 std::unordered_map<int,
+  size_t> 在 emplace 时记下 nodeOrder.size()，让集合自身携带顺序信息；(2) Kahn 拓扑序里 while 外层重新线性扫描
+  nodeOrder 找下一个可发射节点，是 O(N²) 的 O(n²) 重扫，且把 '第一个满足条件的节点' 与 '剩余集合是否为空' 混在同一命名空间判断里。改用按
+  firstSeen 位置为键的 min-heap（std::priority_queue<std::pair<size_t,int>, ..., std::greater<>>）维护就绪节点，pop
+  时只递减邻接入度，入度归零即入堆，最后用 order.size() < reachable.size() 统一判定成环，保持完全相同的确定性 tie-break
+  并降到 O((N+E) log N)。
+note: '只命中修复前的两处写法：''unordered_set<int> nodeSeen'' 的顺序丢失声明，以及 while 循环体内含 ''for (int
+  node : nodeOrder)'' 且检查 ''emitted.count(node)'' 的重扫结构。修复后代码已没有 nodeSeen，for 循环也移出
+  while 且不再引用 emitted，因此 0 命中。'
+id: r-python-g3d682e
+severity: warning

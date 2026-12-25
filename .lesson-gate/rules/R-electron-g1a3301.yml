@@ -1,0 +1,17 @@
+language: typescript
+message: findByPk 可能返回 undefined，且入参 chat 也可能已失效：直接用 chat.id 查询并对结果裸调 .toJSON()/.id
+  会在打包后的 main 进程里炸。请改为 chat?.id 传参，并用 chat?.toJSON() || fallback 做空值兜底。
+rule:
+  pattern: $OBJ = await $CLS.findByPk($OBJ.id)
+files:
+- '**/*.ts'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 精确匹配「用同一对象的非可选链属性 id 做 findByPk 查询并回写自身」的乐观假设写法。修复后代码使用 chat?.id（optional_chain
+  节点），本 pattern 不命中，修复后文件 0 命中。
+id: r-electron-g1a3301
+severity: warning

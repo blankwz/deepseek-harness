@@ -1,0 +1,21 @@
+language: typescript
+message: TOML 表头被当成点号拼接的字符串（'mcp_servers.mcp-search'）来比较/前缀匹配，无法区分子表层级且需要额外的 typeof/startsWith
+  判空防御。应改用结构化的表头路径数组（如 tomlHeaderPath 返回 string[]），用 headerPath?.[0] === 'mcp_servers'
+  && headerPath[1] === 'mcp-search' 这样按段比较，删除字符串 typeof 守卫。
+rule:
+  any:
+  - pattern: $H === 'mcp_servers.mcp-search'
+  - pattern: $H.startsWith('mcp_servers.mcp-search.')
+files:
+- '**/*.ts'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 窄化规则：只命中把 'mcp_servers.mcp-search' 表头当作字符串做相等或 startsWith 匹配的写法。修复后代码用 headerPath?.[0]
+  === 'mcp_servers' && headerPath[1] === 'mcp-search' 的分段数组比较，两种写法均不会命中。
+id: r-python-g07a179
+severity: warning

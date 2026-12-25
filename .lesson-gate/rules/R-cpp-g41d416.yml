@@ -1,0 +1,24 @@
+language: c
+message: 'Conditional compiler-only barrier keyed on `order != mo_Relaxed` around
+  a bare `p->weak = value` access is the deprecated fallback shape: it bakes in the
+  assumption that a single compiler barrier is a sufficient memory ordering, and it
+  was replaced by `osal_memory_fence(order, ...)` (producer/consumer fences) applied
+  unconditionally next to the access, with the ordering test written as `(order) >
+  mo_Relaxed`. Deriving the ordering/fence behavior from the old default assumption
+  instead of the current fence helpers breaks weakly-ordered targets. Compose the
+  access + fence from `osal_memory_fence()` (and `osal_fence_producer()`/`osal_fence_consumer()`),
+  never from a hand-rolled `!= mo_Relaxed` compiler barrier.'
+rule:
+  pattern: if ($ORDER != mo_Relaxed) $STMT
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: Narrowly targets the pre-fix idiom `if (order != mo_Relaxed) osal_compiler_barrier();`
+  (statement form, no braces). The fixed code uses `(order) > mo_Relaxed` with parenthesized
+  macro param and delegates to osal_memory_fence/osal_fence_producer, so it does not
+  match. Pure structural match via pattern; no guessed kind names.
+id: r-cpp-g41d416
+severity: warning

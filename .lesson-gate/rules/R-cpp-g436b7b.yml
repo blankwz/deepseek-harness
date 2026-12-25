@@ -1,0 +1,12 @@
+language: bash
+message: 文件内容中使用了旧库名 qoauth（如 -lqoauth / 输出 qoauth.pc），与项目实际名称 KQOAuth 不一致，会导致链接/编译时找不到库或头文件。应统一改为
+  kqoauth（如 -lkqoauth、kqoauth.pc），并保持与 target_link 库名一致。
+rule:
+  kind: word
+  regex: (^|[^kK])qoauth
+files:
+- '**/*.sh'
+note: '用 kind: word + 正则捕获旧库名 ''qoauth''（前面不是 k/K），命中 -lqoauth、qoauth.pc 等旧写法；修复后的
+  -lkqoauth、kqoauth.pc、QtKOAuth 均不会被命中（大小写敏感排除 QtKOAuth）。'
+id: r-cpp-g436b7b
+severity: warning

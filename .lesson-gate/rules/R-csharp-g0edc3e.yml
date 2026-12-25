@@ -1,0 +1,22 @@
+language: typescript
+message: 条件性状态转换被写成了单语句裸 if：`if (touched > 0) console.error(...)` 只做了报告，没有在同一分支里重新声明完整的前置条件/连带动作（这里漏掉了使缓存失效）。这与『先检查、再另行变更』的
+  TOCTOU 拆分同型——第二个语句依赖的状态不再受第一个检查保护。改法：把副作用放进块语句 `{ ... }`，并在同一分支内重述完整条件并执行全部连带变更（如
+  `this.snapshot = null` 使缓存 coverage 失效），或用一把跨越检查与变更的锁/事务包裹。
+rule:
+  pattern: if ($COND) console.error($$$ARGS)
+files:
+- '**/*.ts'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 命中修复前的 `if (touched > 0) console.error(...)`（裸语句分支，未使 this.snapshot 失效）；修复后该分支改写为块语句且先设置
+  this.snapshot = null，pattern 要求 console.error 直接作为 if 的非块 consequent，因此修复后文件 0 命中。用
+  COND 的 regex 限定 touched，保证规则足够窄、不在其他仓库乱报。
+id: r-csharp-g0edc3e
+severity: warning
+constraints:
+  COND:
+    regex: touched

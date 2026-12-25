@@ -1,0 +1,15 @@
+language: bash
+message: PEP 668（externally-managed environment）：向系统 Python 直接 pip install 会被拒绝，且包与
+  systemd 使用的解释器路径不一致。请创建 venv（python3 -m venv "$INSTALL_DIR/venv"）并用 "$VENV_DIR/bin/pip"
+  install 安装依赖。
+rule:
+  any:
+  - pattern: pip3 install $$$
+  - pattern: pip install $$$
+  - pattern: python3 -m pip install $$$
+  - pattern: python -m pip install $$$
+files:
+- '**/*.sh'
+note: 只匹配对系统解释器/裸 pip3 的直接 install 调用；修复后通过 "$VENV_DIR/bin/pip" 调用 pip，路径以 venv 开头，不会命中。
+id: r-python-ga1238f
+severity: warning

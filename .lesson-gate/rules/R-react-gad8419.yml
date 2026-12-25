@@ -1,0 +1,30 @@
+language: javascript
+message: 'Fire-and-forget call: the result of onSaveFile() is discarded, so a failed
+  save is silently swallowed (the tab/close/run proceeds as if the file was saved).
+  Await the call, assign its result, and handle the failure explicitly (e.g. `const
+  ok = await onSaveFile(path); if (ok === false) { triggerToast(''Save failed: ...'',
+  4000); return; }`) so silent data loss is observable.'
+rule:
+  kind: expression_statement
+  has:
+    stopBy: end
+    pattern: onSaveFile($$$ARGS)
+files:
+- '**/*.jsx'
+- '**/*.js'
+- '**/*.tsx'
+- '**/*.ts'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: Matches only expression statements whose (possibly awaited) call is onSaveFile(...)
+  with the return value discarded. In the fixed code every onSaveFile call is awaited
+  and assigned (const ok = await onSaveFile(...)), so it is an expression_statement
+  containing a variable_declarator/await, not a bare call — 0 hits on the fixed file.
+  Kept narrow to the save-and-continue bug shape; other fallible callbacks (e.g. onGitCommit)
+  already assign their result and are out of scope for this rule.
+id: r-react-gad8419
+severity: warning

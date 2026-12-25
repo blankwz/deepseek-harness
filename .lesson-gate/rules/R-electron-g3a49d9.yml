@@ -1,0 +1,24 @@
+language: typescript
+files:
+- '**/*.ts'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+message: '不要用 renderer pointer 事件 + IPC + 主进程 setInterval 轮询来手动挪 frameless 窗口（此处以
+  setInterval 回调里反复调用 moveScrollPanel/setPosition 模拟拖拽）。这是在用软件重新实现 OS 已内建的拖拽原语：轮询带来抖动、pointer
+  capture 与非激活面板的事件语义不匹配、且整条 IPC 通道需要校验 sender、clamp 坐标，扩大攻击面。正确做法是在 titlebar 元素上设
+  CSS `-webkit-app-region: drag`，交互控件显式 `-webkit-app-region: no-drag`，无需任何 JS/IPC；如需失活窗口仍可拖动可依赖
+  NSWindow isMovable 等平台行为。删除该 IPC handler 与轮询定时器。'
+rule:
+  kind: call_expression
+  has:
+    stopBy: end
+    pattern: moveScrollPanel($$$)
+note: 窄匹配：仅命中主进程轮询拖拽的核心——setInterval/轮询回调中调用 moveScrollPanel（进而 panel.setPosition）。修复后的代码已删除
+  moveScrollPanel 与轮询逻辑，0 命中；不会误报普通的 setPosition 或 IPC 校验代码。
+id: r-electron-g3a49d9
+severity: warning

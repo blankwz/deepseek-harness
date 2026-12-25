@@ -1,0 +1,14 @@
+language: bash
+message: 不要用通用镜像 postgres:17 作为默认值：它包含大量无关工具，拉取慢且镜像层大，重启/重建 helper pod 的延迟会显著放大（对应冷启动不该走历史扫描路径的教训——默认路径要选轻量的）。改用精简的
+  postgres:17-alpine（并按 digest pin），只在确有需要时才覆盖 MIRABASE_OPS_PG_IMAGE。
+rule:
+  kind: variable_assignment
+  regex: PG_IMAGE=.*:-postgres:[0-9]+\}
+files:
+- scripts/*.sh
+- '**/scripts/**'
+note: 命中的是 `PG_IMAGE=${MIRABASE_OPS_PG_IMAGE:-postgres:<纯数字版本>}` 这种以通用镜像为默认值的赋值；修复后写成
+  `postgres:17-alpine`（版本号后有后缀）不会被 `[0-9]+\}` 命中。用 kind+regex 而非 pattern 是因为 bash
+  tree-sitter 对 ${VAR:-default} 展开的结构匹配不稳定。
+id: r-csharp-gb5e9a2
+severity: warning

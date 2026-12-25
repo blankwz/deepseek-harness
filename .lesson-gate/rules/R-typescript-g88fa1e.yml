@@ -1,0 +1,13 @@
+language: typescript
+message: 不要用 `typeof SomeEsnextGlobal` 引用只存在于新 lib 的全局类型：它会被原样搬进发布的 .d.ts，使消费端在旧 lib
+  下编译报错。运行时已通过 globalThis 容忍缺失，类型层也应手写结构化 `XxxLike` 类型（构造签名 + BYTES_PER_ELEMENT 等），不点名任何
+  lib 专属全局，并用旧 lib 的 tsc 检查守卫。
+rule:
+  pattern: 'globalThis as { $K?: typeof $T }'
+note: '只捕获 `globalThis as { X?: typeof NewGlobal }` 这种「运行时 polyfill-safe、类型 esnext-only」的硬依赖写法；修复后手写结构化类型的代码不含
+  typeof 全局引用，天然不命中。'
+id: r-typescript-g88fa1e
+severity: warning
+constraints:
+  T:
+    regex: ^[A-Z]

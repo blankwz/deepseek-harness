@@ -1,0 +1,21 @@
+language: javascript
+message: fs.unwatchFile 只传了路径、没传 listener 引用。unwatchFile 按文件路径全局注册，只给 path 会把同一文件上所有消费者的监听一并摘掉（清理粒度与注册粒度不一致）。注册时应把
+  listener 存进按消费者键控的注册表（fileWatchers.set(winId, {path, win, listener})），清理时调用 fs.unwatchFile(path,
+  listener) 只摘自己的订阅。
+rule:
+  pattern: fs.unwatchFile($PATH)
+files:
+- '**/*.js'
+- '**/*.ts'
+- '**/*.mjs'
+- '**/*.cjs'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: pattern 'fs.unwatchFile($PATH)' 只有一个参数占位符，恰好命中单参数调用；修复后的 fs.unwatchFile(fw.path,
+  fw.listener) 是两个参数，结构不匹配，天然 0 命中。
+id: r-electron-g08e68b
+severity: warning

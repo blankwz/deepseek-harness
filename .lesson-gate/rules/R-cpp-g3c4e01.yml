@@ -1,0 +1,21 @@
+language: c
+message: StandardName 是本地化显示字符串，随系统 locale 变化，写入配置文件会导致时区值不可解析。请改用 DYNAMIC_TIME_ZONE_INFORMATION
+  + GetDynamicTimeZoneInformation，并取稳定的注册表键名 TimeZoneKeyName。
+rule:
+  any:
+  - pattern: wchar_to_utf8($TZ.StandardName)
+  - pattern: GetTimeZoneInformation($$$ARGS)
+files:
+- '**/*.c'
+- '**/*.h'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 命中两类错误写法：通过 wchar_to_utf8 将 TIME_ZONE_INFORMATION.StandardName 写出（核心 bug 点），以及使用
+  GetTimeZoneInformation 填充 TIME_ZONE_INFORMATION 的调用（根因入口）。修复后的代码使用 dtz_info.TimeZoneKeyName
+  与 GetDynamicTimeZoneInformation，两个模式均不命中，实现修复文件 0 报告。
+id: r-cpp-g3c4e01
+severity: warning

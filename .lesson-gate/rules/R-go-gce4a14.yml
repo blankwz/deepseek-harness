@@ -1,0 +1,16 @@
+language: bash
+message: 守卫脚本里的 curl 没有超时参数：网络一挂，CI 门就会无限挂起而不是快速失败——这正是『本地全绿但守卫形同虚设』的脆断点。给所有网络调用加上
+  --max-time（如 curl --max-time 30 ...），让门在外部世界异常时显式失败。
+rule:
+  pattern: curl $$$ARGS
+  not:
+    has:
+      kind: word
+      regex: ^--max-time$
+      stopBy: end
+files:
+- '**/*.sh'
+- '**/*.bash'
+severity: warning
+note: 命中所有缺 --max-time 的 curl 调用（含长选项组合行）；修复后的脚本里 curl 带 --max-time，0 命中。修复前第 30 行命中。
+id: r-go-gce4a14

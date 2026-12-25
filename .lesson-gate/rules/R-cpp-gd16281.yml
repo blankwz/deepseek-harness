@@ -1,0 +1,18 @@
+language: c
+message: '在非 C11-atomics 的条件编译回退分支里手写了 ''if (order != mo_Relaxed) osal_compiler_barrier();''
+  的旧式栅栏逻辑。这种被 #ifdef 排除的分支默认不参与构建，API 重命名后会静默腐烂。改为统一调用 osal_memory_fence(order, write)（其中已封装顺序判断与平台栅栏），并为关闭
+  MDBX_HAVE_C11ATOMICS 的配置建立 build-only 编译哨兵目标纳入 CI，保证该分支始终被编译验证。'
+rule:
+  pattern: "if (order != mo_Relaxed)\n  osal_compiler_barrier();"
+files:
+- '**/*.c'
+- '**/*.h'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+note: 命中所有 '#else /* !MDBX_HAVE_C11ATOMICS */' 回退分支中散落的手写顺序检查 + 编译器屏障组合（修复前 5 处）；修复后统一收敛到
+  osal_memory_fence 宏（内部用 (order) > mo_Relaxed 且调用 osal_fence_producer/consumer），该
+  pattern 0 命中。条件较窄（条件表达式与调用目标均被字面固定），不会误报其它无关的 if/屏障用法。
+id: r-cpp-gd16281
+severity: warning

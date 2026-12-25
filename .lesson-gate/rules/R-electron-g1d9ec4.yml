@@ -1,0 +1,23 @@
+language: javascript
+message: 'Deferred state reset without re-validation: the setTimeout callback blindly
+  sets `logs._selecting = false` after 1s without re-checking the live selection state,
+  so a selection started after the timer was armed is silently cancelled — same root
+  cause as validating a value only once at write time and letting stale consumers
+  bypass the guard. Extract a guarded reset (like `finish()`) that re-checks current
+  state (`touching` / `hasRange()`) before clearing the flag, and route every reset
+  point (timer, pointerup, selectionchange) through it.'
+rule:
+  pattern: setTimeout(() => { $LOGS._selecting = false; }, $T)
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 'Narrowly targets the buggy write-before-fix: an inline setTimeout callback
+  that unconditionally clears `_selecting` without re-validating selection state.
+  The fixed code calls `setTimeout(finish, 1000)` where `finish()` guards with `touching
+  || hasRange()`, so it does not match; the other fixed reset sites (`finish()` /
+  `_cancelSelection()`) are not setTimeout-with-blind-reset either.'
+id: r-electron-g1d9ec4
+severity: warning

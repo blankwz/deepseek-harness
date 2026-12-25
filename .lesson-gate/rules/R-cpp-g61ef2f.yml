@@ -1,0 +1,26 @@
+language: cpp
+message: 跨 isolate 共享宿主语言对象/裸指针：把 JS 传进来的 ArrayBuffer 直接取原始指针存入共享的 MDB_val，甚至把 napi_value（return
+  args[N]）原样返回给其他 isolate，会让多个 isolate 的 GC/写 barrier 操作同一个宿主堆槽位，导致堆损坏。应共享底层数据但隔离宿主包装对象：每个
+  isolate 各自 napi_create_external_arraybuffer 指向同一块引用计数持有的共享内存，原生层用智能指针维护所有权，禁止直接返回传入的
+  napi_value 或把 JS 对象的原始指针当作共享所有权。
+rule:
+  any:
+  - pattern: MDB_val getUserSharedBuffer($$$) { $$$ }
+  - pattern: napi_get_arraybuffer_info($$$, $$$, &$$$.mv_data, &$$$.mv_size)
+  - pattern: return args[$N];
+files:
+- '**/*.cpp'
+- '**/*.cc'
+- '**/*.cxx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 三个子规则分别命中错误经验的三个特征：(1) getUserSharedBuffer 返回裸 MDB_val（把共享内存指针当共享所有权，而非 per-isolate
+  的 napi_value）；(2) 直接把 JS ArrayBuffer 的原始指针写进 MDB_val.mv_data/mv_size（GC 可能随时回收该
+  backing store）；(3) 从 NAPI 函数直接 return args[N]，把本 isolate 的宿主对象泄漏给其他 isolate。修复后的代码中
+  getUserSharedBuffer 返回 napi_value、arraybuffer_info 写入局部变量、外部数组缓冲由本 isolate 新建，均不会命中。
+id: r-cpp-g61ef2f
+severity: warning

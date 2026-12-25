@@ -1,0 +1,24 @@
+language: cpp
+message: printf 系列格式串里的占位符与可变参数必须一一对应：这里格式串是 %s:%d，但只传了 1 个实参（get_str() 已返回 "ip:port"），printf
+  会从寄存器/栈上读垃圾值，属未定义行为。请把格式串改为 %s，与实参一一对应，并在构建中开启 -Wall -Wformat=2 -Wformat-nonliteral。
+rule:
+  pattern: mylog($LVL, $FMT, $$$REST)
+files:
+- '**/*.cpp'
+- '**/*.cc'
+- '**/*.c'
+- '**/*.h'
+- '**/*.hpp'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 仅命中格式串含 %s:%d 的 mylog 调用（即占位符未随 get_str() 返回 ip:port 而同步删除的旧写法）；修复后格式串为 %s，不包含
+  %s:%d，因此 0 命中。regex 作用在字符串字面量文本上，无需手写 kind。
+id: r-cpp-g2f907f
+severity: warning
+constraints:
+  FMT:
+    regex: '%s:%d'

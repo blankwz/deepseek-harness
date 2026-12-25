@@ -1,0 +1,16 @@
+language: javascript
+message: 不要在部署工具里按平台/发行版自建分叉并强行注入环境变量（如 DATAAGENT_OS_RELEASE_FILE、DATAAGENT_UNAME_M
+  这类自造开关去复刻 uname/os-release 判断）。应委托原生工具（source /etc/os-release、uname）并尊重用户已有环境，用统一的一条启动路径
+  + 失败时给出可执行的修复命令。
+rule:
+  kind: property_identifier
+  regex: ^DATAAGENT_(OS_RELEASE_FILE|UNAME_M)$
+files:
+- '**/*.mjs'
+- '**/*.js'
+ignores:
+- '!**/*.test.*'
+note: 该规则刻意收窄到本仓库自建的 DATAAGENT_ 环境变量注入点：修复后文件已改用 BASH_ENV + bash 内建 source/uname 委托原生判断，不再出现这些键，因此
+  0 命中。若在其他仓库推广，应改抓 process.platform === "win32" 分支内 spawn 封装外部工具（uv/npm）的模式。
+id: r-python-g4a3fa1
+severity: warning

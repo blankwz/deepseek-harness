@@ -1,0 +1,27 @@
+language: typescript
+message: 危险行为的权限/状态处理被静态绑定在方法粒度上：RPC handler 直接把 status/error 内联写进持久化规则，而不是通过运行时 apply/overlay
+  通道。正如 autoSend 场景中把授权绑死在 method 而非 params 上会让'危险子集'继承'无害父集'的许可，这里内联覆写会让参数触发的副作用绕过统一的运行时状态与授权路径。改为通过依赖注入的
+  runtime 依赖（applyRuntimeStatus / overlayPortForwardRuntimeStatus / portForwardRuntime.startPortForward
+  等）处理状态与授权，且授权函数应接收 params、按参数升级权限要求，仅无副作用路径可 deferDecision。
+rule:
+  any:
+  - pattern: 'writePortForwardRules($R.map((item) => (item.id === ruleId ? { ...item,
+      status, error } : item)))'
+  - pattern: 'writePortForwardRules($R.map((item) => (item.id === ruleId ? { ...item,
+      status: $S, error: $E } : item)))'
+  - pattern: 'writePortForwardRules($R.map((item) => (item.id === ruleId ? { ...item,
+      status: $S, error: undefined } : item)))'
+files:
+- '**/*.ts'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 只命中把 status/error 以内联字面量方式经 writePortForwardRules(map(...)) 直接覆写的错误写法；修复后的代码通过
+  runtime 依赖（pfApplyStatus/applyPortForwardingRuntimeStatus、overlayPortForwardRuntimeStatus）处理状态，不再出现这两种内联覆写形态，因此
+  0 命中。
+id: r-electron-g49f635
+severity: warning

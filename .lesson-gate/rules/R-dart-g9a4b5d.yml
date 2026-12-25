@@ -1,0 +1,23 @@
+language: typescript
+message: 把『读取状态 → 解密 → 兜底』的多步逻辑压缩成 `return f(g(x) || null)` 这类单行内联表达式：调用被夹在 `|| null`
+  等运算符里，读者难以判断各步求值时机，也掩盖了失败兜底路径。请拆成顺序语句，每一步用命名局部变量固定顺序：先 `const decrypted = safeDecrypt(x)
+  || null;`，再 `const resolved = f(decrypted);`，最后显式 return 并把兜底写在独立语句里。
+rule:
+  pattern: return $F($$$ARGS) || null
+files:
+- '**/*.ts'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 只命中『return 某个普通标识符调用(...) || null』这种把读取+处理+兜底塞进单表达式返回的写法（对应修复前 mistralKey/geminiKey
+  中的内联元组式返回）。修复后所有返回都拆成了命名局部变量或独立的 process.env 兜底链（左侧是多步 || 链而非单一调用），均不命中；约束 $F 必须是裸标识符，进一步排除
+  process.env.X?.trim() 这类成员调用。
+id: r-dart-g9a4b5d
+severity: warning
+constraints:
+  F:
+    regex: ^[a-zA-Z][a-zA-Z0-9]*$

@@ -1,0 +1,22 @@
+language: javascript
+message: 前端按记忆猜测 API 字段名（data.uptime），后端实际返回 uptime_seconds；不存在的属性是 undefined，`||
+  0` 回退会静默掩盖字段缺失，导致 UI 显示 0 而不报错。字段名应来自共享 schema/常量（单一事实来源），解析时显式校验（如 zod parse 或
+  assertKeysPresent），缺字段直接 fail，禁止 `|| 0` 兜底。
+rule:
+  pattern: $STATE = $DATA.uptime || 0
+files:
+- '**/*.js'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 只命中 `x.uptime = data.uptime || 0` 这种猜测字段名的静默回退写法；修复后的 `data.uptime_seconds ||
+  data.uptime || 0` 因右侧表达式结构不同（多一个回退项）不会被 pattern 命中。若后端契约已确定，应改用 schema 校验并断言响应包含前端读取的所有
+  key。
+id: r-python-g69f9b3
+severity: warning
+constraints:
+  STATE:
+    regex: ^state\.uptime$|^.*\.uptime$

@@ -1,0 +1,15 @@
+language: javascript
+message: 不要在各处用 service.startsWith('plugin') 这类裸字符串前缀自行解析复合 ID（'plugin:name'）。这种『约定俗成的字符串格式』是隐藏接口：前缀写法、大小写一旦变动不会报错，且容易和
+  pluginList['translate'] 之类的硬编码索引拼错。应封装成单一的 getServiceSourceType(id) / getServiceName(id)
+  解析函数，类型收窄后用解析结果去索引。
+rule:
+  pattern: $OBJ.startsWith('plugin')
+files:
+- '**/*.jsx'
+- '**/*.tsx'
+- '**/*.ts'
+- '**/*.js'
+note: 窄匹配：只命中以 'plugin' 魔法字符串为参数的 startsWith 判断（复合 ID 散落解析的根因点）。修复后代码改用 getServiceSourceType(...)
+  === ServiceSourceType.PLUGIN，不再出现 .startsWith('plugin')，因此 0 命中；其他仓库中合法的 str.startsWith('plugin')（如确有独立插件系统）需人工确认后改为具名常量前缀。
+id: r-react-g1f01f1
+severity: warning

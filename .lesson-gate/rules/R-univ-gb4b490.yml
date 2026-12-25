@@ -1,0 +1,20 @@
+language: javascript
+message: refresh() 里直接用 `refreshPromise = (async...)().finally(...)` 自赋值：1) 前置判断 `if(refreshPromise)return
+  refreshPromise` 无法区分『进行中的刷新』与『切换工作区等需要重新拉取的场景』，并发触发时调用方拿到的是过期上下文的旧 Promise；2) finally
+  无条件 `refreshPromise=null`，若在等待期间又发起新一轮刷新，会把新一轮的 Promise 误清空，出现竞态窗口。改为：用独立变量（如 const
+  pending）承接本次 Promise，记录 epoch 代号，finally 里仅当 `refreshPromise===pending` 才清空，且有排队标志时补一次刷新。
+rule:
+  pattern: $P = (async () => { $$$B })().finally($$$F)
+files:
+- '**/*.js'
+- '**/*.mjs'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 只命中『把 async IIFE 的 Promise 直接赋回同一状态变量并挂 finally』的旧写法；修复后用 `const pending = ...`
+  承接、再单独赋值，因此整份修复后的文件 0 命中。
+id: r-univ-gb4b490
+severity: warning

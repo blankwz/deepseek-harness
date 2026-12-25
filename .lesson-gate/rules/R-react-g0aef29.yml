@@ -1,0 +1,23 @@
+language: typescript
+message: channel.current.postMessage(...) 未被 try/catch 包住：postMessage 可同步抛出（如 InvalidStateError），异常会穿透、跳过后续的清理逻辑（重置
+  isPingInProgress、释放 activeSourcesCollector），导致状态机卡死。请用 try/catch 包裹该调用，并在 catch
+  中清理全部状态、按 Promise 契约返回错误值（如 Promise.resolve([])）。
+rule:
+  pattern: channel.current.postMessage($$$)
+  not:
+    inside:
+      kind: try_statement
+      stopBy: end
+files:
+- '**/*.ts'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: '命中裸露在 try_statement 之外的 channel.current.postMessage 调用。修复后的代码中该调用被 try 包裹，inside(stopBy:
+  end) 命中其 try_statement 祖先而被排除，因此修复后文件 0 命中。'
+id: r-react-g0aef29
+severity: warning

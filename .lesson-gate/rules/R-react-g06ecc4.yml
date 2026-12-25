@@ -1,0 +1,14 @@
+language: javascript
+message: useEffect 以空依赖数组 [] 挂载了 message 监听器，但 handler 里调用了 addToCalendar。此时闭包捕获的是挂载那次渲染的函数引用；该函数是普通
+  function 声明，每次渲染都会重建，后续新引用永远不会被监听器看到（stale closure）。修复：把 addToCalendar 用 useCallback
+  包成稳定引用，并在 useEffect 依赖数组中写入 [addToCalendar]；或通过 useRef 中转调用。
+rule:
+  all:
+  - pattern: useEffect(() => { $$$BODY }, [])
+  - has:
+      pattern: addToCalendar($$$ARGS)
+      stopBy: end
+note: 窄匹配：只命中『空依赖 useEffect 内部（含嵌套 handler）直接调用 addToCalendar』的写法。修复后代码的 useEffect
+  依赖为 [addToCalendar]，且调用改为 useCallback 形态，均不会被命中。
+severity: warning
+id: r-react-g06ecc4

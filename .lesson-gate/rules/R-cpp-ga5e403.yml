@@ -1,0 +1,26 @@
+language: cpp
+message: '只调用了 ensureDirectoryExisted(m_outputPath) 创建根目录，而没有为本次资源（如 ''_files/Emoji/''
+  等子目录，分隔符还是硬编码 ''/''）创建完整子目录；Windows 上目录分隔符与代码中硬编码的 ''/'' 不一致时，落盘/引用路径会与所建目录对不上。修复：用
+  DIR_SEP/normalizePath 归一化子目录路径片段，调用 ensureDirectoryExisted(combinePath(m_outputPath,
+  localSubPath)) 建全子目录，并从同一相对路径派生落盘绝对路径与模板变量引用，下载调用用 #ifdef USING_DOWNLOADER 宏分支双实现而不是注释掉。'
+rule:
+  all:
+  - pattern: ensureDirectoryExisted($A)
+constraints:
+  A:
+    regex: ^m_outputPath$
+files:
+- '**/*.cpp'
+- '**/*.cc'
+- '**/*.cxx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 该规则刻意收窄到 ensureDirectoryExisted(m_outputPath) 这一精确写法：修复后的代码所有目录创建调用都已改为 ensureDirectoryExisted(combinePath(m_outputPath,
+  ...)) 形式，因此修复后文件 0 命中；而修复前错误代码中第 382 行的 ensureDirectoryExisted(m_outputPath)（只建根目录、未建
+  emoji 子目录、下载调用被注释）会被命中。不匹配带 combinePath 参数的调用，避免在其他仓库对正常建目录代码误报。
+id: r-cpp-ga5e403
+severity: warning

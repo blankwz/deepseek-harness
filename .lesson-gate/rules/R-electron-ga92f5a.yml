@@ -1,0 +1,14 @@
+language: javascript
+message: 下载产物文件名（ZTools-${version}-x64-setup.exe / -arm64.dmg 等）在模板字符串里被重复硬编码，artifactName
+  模板改动后这里不会同步，导致发布文档链接 404。请把文件名抽成共享常量/函数（如 artifactName({os, arch, ext, suffix})），所有引用点从同一来源派生；或在
+  CI 中校验构建产物清单与文档链接一一对应。
+rule:
+  kind: template_string
+  regex: \$\{version\}-(x64-setup|x64\.zip|arm64\.dmg|arm64\.zip)
+files:
+- '**/scripts/**'
+note: '通过 kind: template_string + regex 精确匹配修复前四种文件名模式（-x64-setup、-x64.zip、-arm64.dmg、-arm64.zip
+  紧跟 ${version} 之后）。修复后所有文件名带 -win- 或 -mac- 平台前缀，不会命中；正则只使用普通分组，不使用前瞻/后顾断言（ast-grep
+  的 Rust regex 引擎不支持）。限定 scripts 目录避免在其他仓库乱报。'
+id: r-electron-ga92f5a
+severity: warning

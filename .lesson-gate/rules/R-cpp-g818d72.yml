@@ -1,0 +1,12 @@
+language: bash
+message: 此处的 'pin' 是通过查询在线 git tags (git ls-remote | grep | sort | tail) 动态获取的，因此下载的版本是不受信任且不可重现的。在没有固定版本的情况下信任
+  'latest' release 是此 bug 的根源。修复方法：从代码中固定的变量（例如 LLVM_TARBALL_FALLBACK）获取版本，并验证下载文件的
+  sha256 是否与已审查的版本匹配；如果没有固定版本，则拒绝下载。
+rule:
+  pattern: git ls-remote --tags --refs $$$
+files:
+- '**/*.sh'
+note: 通过 'git ls-remote --tags' 进行版本发现是在拉取前唯一存在的误用模式：修改后的脚本已将其完全移除，改为使用固定的 LLVM_TARBALL_FALLBACK
+  和 sha256 验证。该模式具有足够的特异性，因此像 'git ls-remote origin' 这样的普通用法不受影响，且在修改后的文件中零命中。
+id: r-cpp-g818d72
+severity: warning

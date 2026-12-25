@@ -1,0 +1,25 @@
+language: typescript
+files:
+- '**/*.ts'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+message: 模块级单例 EditorView + 全局事件处理器：分屏/多编辑器场景下，最后创建的实例会覆盖 pmView，全局事件会把 A 实例的事件路由到
+  B 实例的文档上，且不校验位置边界时 nodeAt 可能越界。改用 Set 收集所有 view（views.add(view) / views.delete(view)），事件到来时按
+  DOM 包含关系（v.dom.contains(el)）定位归属实例，并校验 pos 边界后再调用 nodeAt。
+rule:
+  any:
+  - pattern: 'let pmView: EditorView | null = null'
+    inside:
+      kind: program
+      stopBy: end
+  - pattern: pmView = view
+  - pattern: if (pmView === view) pmView = null
+note: 匹配'模块级可变单例 view 引用'的三处特征写法：顶层 let pmView 声明、view() 钩子里的单例赋值 pmView = view、destroy
+  里带身份判等的清空。修复后代码改用 pmViews Set（pmViews.add/delete），无赋值语句，整份文件 0 命中。
+id: r-typescript-g250d13
+severity: warning

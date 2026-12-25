@@ -1,0 +1,22 @@
+language: c
+message: 累加大数值（如 ns 级时间戳，约 1e18）后再除以 N 求平均，中间和极易超过 int64_t 上限（INT64_MAX ≈ 9.2e18）导致有符号溢出（C
+  中是 UB，结果回绕成负数）。应改为先除后累加：avg += x / N; 并把余数单独累加后补上 rem_total += x % N; ... avg +=
+  rem_total / N;。样本量大时可使用 Welford 或扩展精度累加器。
+rule:
+  pattern: $X /= $N
+  has:
+    kind: identifier
+    field: left
+files:
+- '**/quicktime.c'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 规则刻意收窄：只抓『先 += 累加时间戳、循环结束后对同一累加器做 /= CALIBRATE_SIZE』这种 accumulate-then-divide
+  写法。修复后的代码把除法移进了循环（x / N 逐项除再累加，余数单独累加），不存在任何 /= 赋值，因此整份修复后文件 0 命中。通过 files 限定到时间校准模块以避免在其他仓库误报普通的
+  /= 用法；若要推广到其他大数值累加场景，可放宽 files 并追加 constraints 限制变量为 int64_t 类型且在附近循环中被 += 过。
+id: r-cpp-g7e6b16
+severity: warning

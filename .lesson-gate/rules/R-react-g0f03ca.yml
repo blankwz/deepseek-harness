@@ -1,0 +1,23 @@
+language: typescript
+files:
+- '**/apps/web/**'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+message: 客户端/代理层的网络请求失败若没有 try/catch 并落入服务端日志（webLogger/reportClientError），线上故障将完全不可见：console
+  在生产环境没有持久 sink，错误无法事后归因，也无法通过 requestId 与后端日志串联。请用 try/catch 包裹 fetch 并调用 webLogger.error（或
+  reportClientError）上报，附带 requestId/stage 等关联字段，然后返回结构化错误响应。
+rule:
+  pattern: await fetch($$$)
+  not:
+    inside:
+      kind: try_statement
+      stopBy: end
+note: 匹配 apps/web 下未包在 try 语句中的 `await fetch(...)` 调用：修复前的 api-proxy.ts 第 78 行 `const
+  upstream = await fetch(targetUrl, init);` 裸调用无任何错误落盘，会被命中；修复后该 fetch 位于 try 块内且
+  catch 中带 webLogger.error + requestId，不会命中。规则刻意收窄到 `await fetch` 形式并排除测试文件，避免在其他仓库中对本就有局部处理的调用误报。
+id: r-react-g0f03ca
+severity: warning

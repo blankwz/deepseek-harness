@@ -1,0 +1,25 @@
+language: typescript
+message: 这里在数据异常（缺 API key、LLM 返回非法、解析越界、catch 异常）时用 `produtos.slice(0, 1)` 静默兜底，等于把『没过滤成功』伪装成『过滤成功』，会把不合格/无关产品当结果写入——这正是『只增不删、无守卫的全量写入』式同步错误：没有『源端非空且取得有效结果』的前置守卫就不该产出目标数据。修复方式：任何无法完成有效过滤的分支（空
+  API key、索引越界、catch 分支）都应 `return []`，由下游『空结果 → 不写不删并报警』统一处理，而不是返回碰运气的第一条产品。
+rule:
+  pattern: return $P.slice(0, 1)
+  inside:
+    stopBy: end
+    kind: function_declaration
+    has:
+      stopBy: end
+      kind: identifier
+      regex: ^filtrarProdutosComLLM$
+files:
+- '**/*.ts'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+severity: warning
+note: 规则只命中 `filtrarProdutosComLLM` 里的 `return produtos.slice(0, 1)` 兜底返回（缺 API key、索引越界、catch
+  三个分支）。修复后版本所有这些分支均改为 `return []`，整份文件 0 命中；限定函数名避免在其他仓库对无辜的 slice(0,1) 用法误报。
+id: r-python-g842be2

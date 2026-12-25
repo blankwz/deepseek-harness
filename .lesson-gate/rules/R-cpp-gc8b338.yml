@@ -1,0 +1,24 @@
+language: cpp
+message: 构造函数中无条件执行昂贵查询（QueryPrivateSize 逐页系统调用）：每个 SBlock 实例构造时都触发 O(pages) 的 K32QueryWorkingSetEx
+  循环，而结果绝大多数被丢弃。应把构造函数改为只保存廉价上下文（句柄、引用），把昂贵派生数据延迟到消费点按需计算（如选中块时才调用 QueryPrivateSize()），避免
+  eager-initialization 与 actual-demand 的错配。
+rule:
+  pattern: this->PrivateSize = $FN($$$ARGS)
+files:
+- '**/*.cpp'
+- '**/*.cc'
+- '**/*.cxx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 该规则精确命中构造函数中对 this->PrivateSize 的昂贵查询赋值（RHS 为 QueryPrivateSize 调用）。修复后的版本中该赋值已被注释掉，且
+  SetPrivateSize 中 RHS 是普通形参而非调用，均不会命中；QueryPrivateSize 函数体内部对局部变量 dwPrivateSize 的累加也不匹配
+  LHS 模式。
+id: r-cpp-gc8b338
+severity: warning
+constraints:
+  FN:
+    regex: QueryPrivateSize

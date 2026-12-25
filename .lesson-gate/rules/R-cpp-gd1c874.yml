@@ -1,0 +1,24 @@
+language: cpp
+message: 更新选择算法的基准版本取自全局状态 qApp->applicationVersion()，而非注入的单一事实来源 currentVersion，当组件被外部注入版本时比较基准会错；且平局分支使用
+  `==` 与第一个 `>` 分支互斥，delta 优先分支永远不可达。应改为 setVersion(currentVersion)，并将平局特判合并为 `>=`。
+rule:
+  any:
+  - pattern: $OBJ.setVersion(qApp->applicationVersion())
+  - pattern: $A == currentBestUpdate.version()
+    inside:
+      kind: if_statement
+files:
+- '**/*.cpp'
+- '**/*.cc'
+- '**/*.cxx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 两条子规则：(1) 匹配 setVersion(qApp->applicationVersion())——基准应来自注入的 currentVersion；(2)
+  匹配 if 内 `== currentBestUpdate.version()` 的平局分支——与 `>` 主分支互斥，应改为 `>=`。修复后代码 setVersion(currentVersion)
+  与 `>=` 均不命中。
+id: r-cpp-gd1c874
+severity: warning

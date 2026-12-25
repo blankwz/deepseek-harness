@@ -1,0 +1,22 @@
+language: cpp
+files:
+- '**/*.cpp'
+- '**/*.cc'
+- '**/*.cxx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+message: 手动拼装 wire-level 复制命令帧（构造 RedisCommandFrame + SetCommand + GetMutableArguments().push_back），绕过了封装层的领域语义（namespace
+  处理、参数校验、未来新增字段），一旦封装层演进，手拼处不会同步，主从复制下游会收到语义略不同的数据。请改为调用表达领域意图的封装 API（如 g_db->FeedReplicationDelOperation(dctx,
+  ns, key)），把帧构造隐藏在封装层内部，保证协议/副作用操作只有一个产生入口。
+rule:
+  pattern: $DB->FeedReplicationBacklog($$$ARGS)
+constraints: {}
+note: 通过匹配对 FeedReplicationBacklog 的手拼帧投递调用来定位『手拼复制帧』路径；修复后代码已改用 FeedReplicationDelOperation，不再有
+  FeedReplicationBacklog 调用，故 0 命中。使用 pattern 而非 kind，避免 tree-sitter 节点名幻觉；ignores
+  排除测试夹具。
+id: r-cpp-g60c7e3
+severity: warning

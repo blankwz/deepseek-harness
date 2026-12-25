@@ -1,0 +1,21 @@
+language: typescript
+message: 发布包 dist 产物会保留的运行时 import 依赖被放进了 devDependencies，本地 monorepo 依赖提升掩盖了发布后无法解析的事实。请把
+  dist 会 require/import 的包移入 dependencies，并用干净目录 npm pack + npm install tarball 后
+  node -e "require('<pkg>')" 验证，而不是只依赖 workspace 内测试。
+rule:
+  kind: comment
+  regex: (?i)workspace-only[ -]dev|dev[ -]dependenc|devDependencies
+files:
+- '**/*.ts'
+- '**/*.tsx'
+- '**/*.js'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 命中注释中把运行时依赖标为 workspace-only dev dependency / dev dependency 的说明（正是误归类依赖的根因描述）；修复后注释改为
+  "because the workspace package is private"，不含这些关键词，因此 0 命中。
+id: r-typescript-gd58c07
+severity: warning

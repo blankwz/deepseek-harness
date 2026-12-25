@@ -1,0 +1,20 @@
+language: typescript
+message: 不要用一个未经验证字符集前提的分隔符拼接字符串当组合键（这里是把 origin 与 `chrome-extension://${url.hostname}`
+  这类拼接结果直接当身份比较键）：一旦某个组件里出现分隔符，拼接就不再单射，两个不同的 (a,b) 会撞成同一个键。改为按组件嵌套（Map of Maps / 元组
+  / 结构化键），或在拼接点用经过校验的 pattern 约束各组件字符集，不要依赖'别处的 schema'这个未落地的前提。此规则针对 isAllowedOrigin
+  中直接内联拼接比较的旧写法。
+rule:
+  pattern: return $IDS.includes(url.hostname) && origin === `chrome-extension://${url.hostname}`;
+  inside:
+    stopBy: end
+    pattern: 'function isAllowedOrigin($$$): boolean { $$$ }'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 只命中修复前 isAllowedOrigin 里未加括号、直接内联拼接比较的 return；修复后该逻辑被拆到 isOurExtension（return
+  ( ... ) 带括号的独立 helper），结构不同，0 命中。
+id: r-typescript-g1c1085
+severity: warning

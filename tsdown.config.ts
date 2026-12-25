@@ -1,4 +1,5 @@
-import { globSync } from 'node:fs'
+import { existsSync, globSync } from 'node:fs'
+import { join } from 'node:path'
 import { defineConfig } from 'tsdown'
 import { decoratorPlugin } from './packages/typert/generator/lib/types/tsdown-plugin.js'
 import { workspacePackageGlobs } from './scripts/workspace-package-globs.ts'
@@ -21,6 +22,12 @@ function isBuildFaceClient(value: unknown): boolean {
 export default defineConfig(({ env }) => {
   const client = isBuildFaceClient(env?.DSH_BUILD_FACE)
   const packages = workspacePackageGlobs(globSync(['vendor/*/package.json', 'vendor/im/*/package.json', 'packages/*/*/package.json'], { cwd: import.meta.dirname }))
+    .filter(p => {
+      if (p === 'packages/client/ui-task-board') return false
+      const dir = join(import.meta.dirname, p)
+      if (client) return existsSync(join(dir, 'tsdown.config.ts'))
+      return existsSync(join(dir, 'tsdown.config.ts')) || existsSync(join(dir, 'lib/types/index.js')) || existsSync(join(dir, 'lib/types/startup.js'))
+    })
   return {
     workspace: [...packages, 'apps/cli', ...client ? [] : ['apps/desktop-host']],
     entry: client ? '' : ['lib/types/{index,startup}.js'],

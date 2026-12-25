@@ -1,0 +1,26 @@
+language: typescript
+message: 模块路径未归一化：模板字符串里直接内插 route._component / loading / error 等 OS 路径变量，Windows
+  反斜杠会进入生成的 import 语句并被 JS 当作转义序列。所有生成模块请求的拼接点必须统一经过 formatImportPath 归一化为 POSIX 风格正斜杠后再内插。
+rule:
+  all:
+  - kind: template_string
+  - has:
+      kind: template_substitution
+      regex: ^\$\{(route\._component|componentPath|loading|error|component)\}$
+  - not:
+      has:
+        kind: template_substitution
+        regex: formatImportPath
+files:
+- '**/templates.ts'
+- '**/code/**'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 通过 template_substitution 精确匹配未包裹 formatImportPath 的路径变量内插（route._component、componentPath、loading、error、component），修复后所有拼接点均包了
+  formatImportPath，故整份修复后文件 0 命中；`${components.length - 1}` 等非路径内插不会被命中。
+id: r-typescript-gd38f44
+severity: warning

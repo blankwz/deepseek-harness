@@ -1,0 +1,22 @@
+language: typescript
+files:
+- '**/webview.ts'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+message: 'did-navigate 处理是逐条手写的转发/桥接逻辑，缺少统一入口：新增源事件时只改了 emit 一侧，桥接这一半容易被遗漏（如未调用 clearMainHistory
+  处理主界面历史，issue #1527），事件/命令会被静默吞掉。请把这类处理收敛到统一的表驱动或单一方法（如 clearMainHistory / dispatchAppCommand），事件增减只改一处，并用守卫测试断言所有
+  emit 事件名都被覆盖。'
+rule:
+  pattern: c.on('did-navigate', ($E, $URL) => { $$$BODY })
+  not:
+    has:
+      pattern: this.clearMainHistory()
+      stopBy: end
+note: 只命中 did-navigate 上手写内联转发且未接入 clearMainHistory 统一处理的写法；修复后该行已接入 clearMainHistory，故
+  0 命中。
+id: r-electron-gfa970d
+severity: warning

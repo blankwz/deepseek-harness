@@ -1,0 +1,21 @@
+language: typescript
+message: 复合键/索引直接用未做规范化的原始字符串（如 sources.get(primary.source)），会把不同归一化形态的同一来源当成不同 key，或让
+  key 的单射性依赖未在本地验证的字符集前提。请先 normalize（如 .normalize("NFC")）再作为键，或改用嵌套 Map/结构化 key。
+rule:
+  any:
+  - pattern: sources.get(primary.source)
+  - pattern: sources.set(primary.source, $$$V)
+files:
+- '**/*.ts'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 只命中用 primary.source 直接作为 sources Map 键的写法（修复前的两处：sources.get(primary.source)
+  与 sources.set(primary.source, cited)）。修复后统一改用 primary.source.normalize("NFC") 赋给
+  sourceKey 再读写，因此不再命中；用其他变量或其他 Map 的写法也不受影响。
+id: r-rust-g1c1085
+severity: warning

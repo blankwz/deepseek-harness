@@ -1,0 +1,24 @@
+language: cpp
+message: 不要用 format_type_be 等面向人类展示的格式化函数生成要持久化/传输的类型元数据：它会丢弃 typmod（VARCHAR(n)、NUMERIC(p,s)、TIMESTAMP(p)
+  的约束在编码阶段即不可逆丢失），导致解码端落到裸默认类型、读写两侧类型派生分歧。持久化应改用带 typmod 的完整编码，如 format_type_with_typemod(attr->atttypid,
+  attr->atttypmod)；format_type_be 只用于日志/展示。
+rule:
+  any:
+  - pattern: $OBJ.$FIELD = format_type_be($$$ARGS)
+  - kind: call_expression
+    has:
+      field: function
+      regex: format_type_be$
+files:
+- '**/*.cpp'
+- '**/*.cc'
+- '**/*.h'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 匹配对 format_type_be 的任何调用及将其结果赋给成员变量的写法；修复后代码使用 format_type_with_typemod，不会被命中。
+id: r-cpp-g02a898
+severity: warning

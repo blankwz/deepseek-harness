@@ -1,0 +1,26 @@
+language: cpp
+message: 在 range-for 中按 key 调用 erase($KEY) 删除当前元素会导致容器节点被销毁，循环隐式持有的迭代器立即失效，继续遍历是未定义行为。应改为显式迭代器循环并在每条路径上推进迭代器：需要删除时用
+  `it = container.erase(it)`（返回下一个有效迭代器），不满足条件时 `++it`；错误分支也要 `++it` 后再 continue，避免跳过推进。
+rule:
+  any:
+  - all:
+    - pattern: 'for (auto& $IT : $CONT) { $$$ }'
+    - has:
+        pattern: $CONT.erase($$$ARGS)
+        stopBy: end
+  - all:
+    - pattern: 'for (auto $IT : $CONT) { $$$ }'
+    - has:
+        pattern: $CONT.erase($$$ARGS)
+        stopBy: end
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: '只在 range-for（for (auto&/$IT : $CONT)）体内命中对同一容器按 key 的 erase 调用；修复后的代码使用显式迭代器循环
+  `for (auto it = temp.begin(); ...)` 并用 `it = temp.erase(it)`，不满足 range-for 结构，因此
+  0 命中。'
+id: r-cpp-g04a1ec
+severity: warning

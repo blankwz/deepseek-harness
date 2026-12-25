@@ -1,0 +1,28 @@
+language: cpp
+message: 不要在使用随机数的构造函数里重播种全局 PRNG（qsrand）。qsrand 是进程级全局状态，且 QTime::currentTime().msec()
+  只有毫秒粒度，毫秒级并发请求会拿到相同种子从而生成相同 nonce。种子只应在程序启动/单例初始化处设置一次，或直接改用更高熵源（QUuid::createUuid()
+  / std::random_device）。
+rule:
+  all:
+  - pattern: qsrand($$$ARGS)
+  - inside:
+      stopBy: end
+      has:
+        pattern: qrand($$$)
+        stopBy: end
+files:
+- '**/*.cpp'
+- '**/*.cc'
+- '**/*.cxx'
+- '**/*.h'
+- '**/*.hpp'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 规则只命中同时会调用 qrand() 消费随机数的上下文中的 qsrand(...) 播种，因此【修复后】文件里只播种、不生成 nonce 的构造函数不会命中；一次性初始化（main/单例处）没有配套的
+  qrand() 调用也不会误报。
+id: r-cpp-gb1976b
+severity: warning

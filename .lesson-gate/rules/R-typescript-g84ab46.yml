@@ -1,0 +1,29 @@
+language: typescript
+message: 'Swallowed failure signal: this transport lifecycle method mutates `closed`
+  / fails pending requests but never propagates the close/error event (e.g. `this.onCloseCallback?.()`),
+  so callers keep running against an unreachable transport and the mismatch stays
+  silent. Fire-and-forget error handling converts a critical state divergence into
+  silence — surface it loudly: notify the registered close/error callback (and make
+  callers branch on the result) instead of swallowing it.'
+rule:
+  kind: method_definition
+  has:
+    field: name
+    regex: ^(handleProtocolError|handleClosed|close)$
+  not:
+    has:
+      pattern: this.onCloseCallback?.()
+      stopBy: end
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 'Matches the buggy pattern: handleProtocolError/handleClosed/close that flip
+  internal `closed` state without notifying the onCloseCallback listener. The fixed
+  version calls `this.onCloseCallback?.()` in all three methods, so it is not matched.
+  Kept narrow (method-name scoped) to avoid false positives in other repositories;
+  extend the name regex only when the same swallowed-signal pattern appears elsewhere.'
+id: r-typescript-g84ab46
+severity: warning

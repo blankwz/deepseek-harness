@@ -1,0 +1,15 @@
+language: javascript
+message: '虚拟列表的 viewport 高度不应在组件内硬编码为 document.documentElement.clientHeight 并依赖 window
+  resize 事件：列表放进任意滚动容器时几何计算全部失真。应让调用方注入 viewPortRef（默认 { current: document.documentElement
+  }），用 viewPortRef.current.getBoundingClientRect().height 实时取视口高度。'
+rule:
+  pattern: useState(document.documentElement.clientHeight)
+files:
+- '**/*.js'
+- '**/*.jsx'
+- '**/*.ts'
+- '**/*.tsx'
+note: 只抓 useState(document.documentElement.clientHeight) 这一硬编码 viewport 写法，结构极窄；修复后文件中该调用不存在（viewport
+  由 viewPortRef 注入），故 0 命中。
+id: r-react-g0ad2de
+severity: warning

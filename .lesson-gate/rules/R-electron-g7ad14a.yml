@@ -1,0 +1,22 @@
+language: javascript
+message: 复用的单例 dialog 在每次调用时 new Promise 并覆盖全局按钮/监听，但旧的 Promise 没有被终态化（resolve/reject）就丢失了唯一
+  resolve 引用，重入时旧的 await 会永久挂起。改法：用模块级句柄（如 let msgPending）保存旧 Promise 的取消函数，新请求到达时先调用它按取消值
+  resolve 旧 Promise，done 时清空句柄；不要直接覆盖未决状态。
+rule:
+  pattern: function choiceBox($$$ARGS) { $$$BODY }
+  not:
+    has:
+      pattern: msgPending
+      stopBy: end
+files:
+- '**/*.js'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 刻意收窄到 choiceBox 这类'单例弹窗工厂'：函数体内 new Promise + innerHTML='' 覆盖按钮却完全没有未决句柄（msgPending）终态化旧
+  Promise。修复后版本函数体内出现 msgPending（句柄检查、终态化、done 清空），not+stopBy:end 使其 0 命中；其他函数/其他仓库不受影响。
+id: r-electron-g7ad14a
+severity: warning

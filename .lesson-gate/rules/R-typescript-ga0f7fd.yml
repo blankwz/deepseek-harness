@@ -1,0 +1,19 @@
+language: typescript
+message: 不要在模块顶层调用浏览器环境探测（如 isSafari()）：模块代码在 import 时立即执行，此时 DOMAdapter 可能尚未配置，会读原生
+  navigator 甚至崩溃；且模块级常量会把 import 那一刻的环境状态永久固化，后续切换 adapter 不生效。改为惰性 getter（let cached;
+  function get() { cached ??= isSafari(); return cached; }），在首次使用时才探测。
+rule:
+  pattern: const $NAME = isSafari()
+note: 刻意收窄到'模块顶层 const 直接初始化为 isSafari() 调用'这一具体写法：修复后代码用 let + 惰性 getter（cached ??=
+  isSafari() 在函数体内），不再命中。若项目中有其他环境探测函数（如 isChrome/isFirefox），可复制规则并替换调用名。
+files:
+- '**/*.ts'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+id: r-typescript-ga0f7fd
+severity: warning

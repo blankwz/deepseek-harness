@@ -1,0 +1,12 @@
+language: javascript
+message: 层级化文件夹过滤只匹配直接归属：用 `folder_ids.includes(folderId)` 精确匹配单个 ID 只能命中直接挂在该文件夹下的节点，遗漏所有子孙文件夹里的节点。产品语义是『选中文件夹=选中整棵子树』。请先通过共享的子树展开函数（如
+  `_graphCollectFolderSubtreeIds`）BFS 收集整棵子树的 ID 集合，再用 `n.folder_ids?.some(id => subtreeIds.has(id))`
+  匹配。
+rule:
+  pattern: $N.folder_ids.includes(_graphHighlightFolderId)
+files:
+- '**/*.js'
+note: 规则刻意收窄到 `folder_ids.includes(_graphHighlightFolderId)` 这一具体的单 ID 精确匹配写法，只命中本
+  bug 的错误行；修复后代码改为 `_graphCollectFolderSubtreeIds` + `some(...has(...))`，不会命中。
+id: r-python-gf62b74
+severity: warning

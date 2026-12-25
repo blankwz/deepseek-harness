@@ -1,0 +1,27 @@
+language: javascript
+message: 拖放命中判定把物理像素坐标（Tauri 的 PhysicalPosition / Cocoa 点）与 CSS 逻辑像素坐标（getBoundingClientRect）直接比较，HiDPI/Retina
+  或系统缩放下两者相差 devicePixelRatio 倍数，导致命中区域错位。优先按事件类型/唯一可见 zone 直接路由而不做几何测试；若确需命中测试，先显式换算
+  x/dpr、y/dpr，并改用 document.elementFromPoint(clientX, clientY) 让浏览器统一坐标系。
+rule:
+  all:
+  - pattern: if ($X >= $R.left && $X <= $R.right && $Y >= $R.top && $Y <= $R.bottom)
+      { $$$ }
+  - inside:
+      kind: function_declaration
+      stopBy: end
+      has:
+        pattern: $POS.toLogical(window.devicePixelRatio)
+        stopBy: end
+files:
+- '**/*.js'
+- '**/*.ts'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 规则窄化：仅命中『先对物理坐标做 toLogical(window.devicePixelRatio) 换算、仍手写 rect.left/right/top/bottom
+  四向区间比较』的函数内判定（本仓库 zoneUnderPoint）。修复后代码已无该区间比较与 toLogical 调用，0 命中。
+id: r-electron-g1057c2
+severity: warning

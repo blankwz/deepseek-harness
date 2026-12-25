@@ -1,0 +1,22 @@
+language: javascript
+message: Hook 中硬编码了相对路径 `node orchestration/lib/xverify-preset.mjs`。该命令只在用户的 cwd 恰好位于仓库根目录时才能工作；用户重启会话后
+  cwd 不在仓库内，命令会静默失败（与 include_str! 跨出 crate 目录仅在本地 dev 能解析、打包后才报错的根因相同：开发环境能跑 ≠ 打包/安装后能跑）。改为在
+  hook 里解析绝对路径（通过 FABLE_HOME / fable-home 指针 / __dirname 上溯等候选基目录查找），把解析好的绝对路径拼进命令，找不到时优雅降级。
+rule:
+  kind: string
+  regex: node orchestration/lib/xverify-preset\.mjs
+files:
+- '**/*.js'
+- '**/*.mjs'
+- '**/*.cjs'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 修复后的代码不含完整的 `node orchestration/lib/xverify-preset.mjs` 字符串（路径被拆成 path.join(b,
+  'orchestration', 'lib', 'xverify-preset.mjs') 的独立字面量，且由 bases 循环解析为绝对路径），因此 0 命中；regex
+  只匹配嵌在字符串里的硬编码相对路径命令，不会误报其他仓库中对同一工具的正常引用。
+id: r-cpp-gb7390a
+severity: warning

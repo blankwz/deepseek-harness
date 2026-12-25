@@ -1,0 +1,23 @@
+language: javascript
+message: 工具栏 className 里同时依赖 sidebar-panel-control 和 alignright：配合全局 .sidebar-pin-top
+  的 absolute + 112px 固定高度（魔法数字），窄容器下内容换行就会溢出，且下游组件被迫写 position:static 等补偿样式。请改用父容器
+  flex 列布局：.sidebar-pin-top 设 flex:none + min-height，内容区 flex:1 + min-height:0，让头部高度随内容自适应；同时去掉
+  alignright 类，改由 flex 布局（如 justify-content / flex-wrap）控制排布。
+rule:
+  kind: jsx_attribute
+  regex: className=['"].*sidebar-panel-control.*alignright
+files:
+- '**/*.jsx'
+- '**/*.js'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 旧实现：头部 absolute + 固定 112px 魔法数字高度，内容区用 top:112px 补偿；换行后高度变化即溢出。正确做法是父容器 display:flex;
+  flex-direction:column，头部 flex:none，内容区 flex:1; min-height:0。规则精确匹配同时含 sidebar-panel-control
+  与 alignright 的 className，修复后（移除 alignright、改为 flex 布局）不会命中。
+id: r-react-g0a73d3
+severity: warning

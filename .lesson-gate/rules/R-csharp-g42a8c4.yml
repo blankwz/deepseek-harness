@@ -1,0 +1,25 @@
+language: typescript
+message: 资源清理逻辑被内联进 dispose 回调里且没有 try/finally 保护：一旦 model.dispose() 抛错，collectGarbageNow()
+  就不会执行，JS 侧持有的权重缓冲永远不回收（空闲进程内存居高不下）。应把清理抽成独立的 disposeModel(model) 帮助函数（`try { await
+  model.dispose(); } finally { await collectGarbageNow(); }`），dispose 回调只委托它；加载失败路径也应在
+  catch 里用同一函数释放已创建的 model。
+rule:
+  pattern: $OBJ.dispose = $F
+  has:
+    pattern: collectGarbageNow()
+    stopBy: end
+constraints:
+  F:
+    kind: arrow_function
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 命中点：形如 `embed.dispose = async () => { await (model as any).dispose(); await
+  collectGarbageNow(); }` 的内联清理回调——直接调用 collectGarbageNow 且无 finally 兜底。修复后 dispose
+  回调只调用 disposeModel(model)（不含 collectGarbageNow），disposeModel 是 function_declaration
+  而非赋值给 .dispose 的箭头函数，故修复后整份文件 0 命中。
+id: r-csharp-g42a8c4
+severity: warning

@@ -1,0 +1,23 @@
+language: javascript
+message: fetch 使用相对路径 '/api/...'（或构建期字符串替换注入端口），解析基准是当前页面 origin，端口分离/反代不一致时会静默打到错误后端，返回
+  HTML 导致 res.json() 失败或拿到错数据。请统一走环境感知 helper（如 this.getApiEndpoint(path)，根据 window.location
+  判断），产物保持可移植。
+rule:
+  pattern: fetch($ARG)
+files:
+- '**/*.js'
+- '**/*.ts'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 命中所有以字符串字面量 '/api...' 作为参数的 fetch 调用；修复后 fetch(this.getApiEndpoint('/api/...'))
+  第一参非字符串字面量，不会命中。构建期 .replace('fetch("/api/', ...) 文本替换写法在 JS AST 里不是 fetch 调用，如需覆盖可在别的规则中匹配
+  replace 字符串对。
+id: r-python-ga5e766
+severity: warning
+constraints:
+  ARG:
+    regex: ^['"]\/api

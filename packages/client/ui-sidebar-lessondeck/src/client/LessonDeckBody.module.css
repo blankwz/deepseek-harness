@@ -1,0 +1,309 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  color: var(--dsh-text-primary, inherit);
+  font-size: 12.5px;
+  line-height: 1.45;
+  overflow: hidden;
+  container-type: inline-size;
+}
+
+.statusBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 10px 12px 8px;
+  border-bottom: 1px solid var(--dsh-border-subtle, rgba(128, 128, 128, 0.16));
+  flex-shrink: 0;
+}
+
+.statusGroup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 500;
+  border: 1px solid var(--dsh-border-subtle, rgba(128, 128, 128, 0.18));
+  background: var(--dsh-surface-subtle, rgba(128, 128, 128, 0.1));
+  color: var(--dsh-text-secondary, inherit);
+  white-space: nowrap;
+}
+
+.pillOk {
+  border-color: rgba(34, 197, 94, 0.35);
+  background: rgba(34, 197, 94, 0.12);
+  color: #16a34a;
+}
+
+.pillWarn {
+  border-color: rgba(245, 158, 11, 0.4);
+  background: rgba(245, 158, 11, 0.12);
+  color: #d97706;
+}
+
+.pillBad {
+  border-color: rgba(239, 68, 68, 0.35);
+  background: rgba(239, 68, 68, 0.12);
+  color: #dc2626;
+}
+
+.dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: currentColor;
+}
+
+.navRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 12px;
+  border-bottom: 1px solid var(--dsh-border-subtle, rgba(128, 128, 128, 0.14));
+  flex-shrink: 0;
+}
+
+.segmented {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px;
+  border: 1px solid var(--dsh-border-subtle, rgba(128, 128, 128, 0.2));
+  background: var(--dsh-surface-subtle, rgba(128, 128, 128, 0.08));
+}
+
+.segBtn {
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: var(--dsh-text-secondary, inherit);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.segBtnActive {
+  background: var(--dsh-surface-elevated, rgba(128, 128, 128, 0.18));
+  color: var(--dsh-text-primary, inherit);
+  font-weight: 600;
+}
+
+.notice {
+  margin: 8px 12px 0;
+  padding: 6px 10px;
+  border-radius: 7px;
+  font-size: 11.5px;
+  border: 1px solid rgba(37, 99, 235, 0.3);
+  background: rgba(37, 99, 235, 0.09);
+  flex-shrink: 0;
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.card {
+  border: 1px solid var(--dsh-border-subtle, rgba(128, 128, 128, 0.2));
+  border-radius: 9px;
+  padding: 11px 12px;
+  background: var(--dsh-surface-elevated, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cardWarn {
+  border-color: rgba(245, 158, 11, 0.45);
+  background: rgba(245, 158, 11, 0.08);
+}
+
+.sectionTitle {
+  font-size: 12.5px;
+  font-weight: 600;
+  margin: 0;
+}
+
+.muted {
+  font-size: 11.5px;
+  color: var(--dsh-text-tertiary, rgba(128, 128, 128, 0.85));
+  margin: 0;
+}
+
+.input,
+.textarea,
+.select {
+  width: 100%;
+  box-sizing: border-box;
+  border-radius: 7px;
+  border: 1px solid var(--dsh-border-default, rgba(128, 128, 128, 0.26));
+  background: transparent;
+  color: inherit;
+  padding: 6px 9px;
+  font-size: 12px;
+  outline: none;
+}
+
+.textarea {
+  resize: vertical;
+  min-height: 56px;
+  font-family: inherit;
+}
+
+.rowBetween {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.btnRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 27px;
+  padding: 0 10px;
+  border-radius: 7px;
+  border: 1px solid var(--dsh-border-default, rgba(128, 128, 128, 0.26));
+  background: transparent;
+  color: inherit;
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.btnPrimary {
+  border-color: transparent;
+  background: var(--dsh-text-primary, #111827);
+  color: var(--dsh-surface-base, #ffffff);
+  font-weight: 600;
+}
+
+.stageStrip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.stageChip {
+  padding: 3px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--dsh-border-subtle, rgba(128, 128, 128, 0.22));
+  background: transparent;
+  color: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.stageChipActive {
+  border-color: rgba(37, 99, 235, 0.55);
+  background: rgba(37, 99, 235, 0.12);
+  font-weight: 600;
+}
+
+.nodeGrid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+
+@container (min-width: 620px) {
+  .nodeGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container (min-width: 960px) {
+  .nodeGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.durGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.switchRow {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 6px;
+  border-top: 1px solid var(--dsh-border-subtle, rgba(128, 128, 128, 0.14));
+}
+
+.toggle {
+  position: relative;
+  width: 34px;
+  height: 19px;
+  border-radius: 999px;
+  border: none;
+  background: rgba(128, 128, 128, 0.32);
+  cursor: pointer;
+  flex-shrink: 0;
+  padding: 0;
+}
+
+.toggleOn {
+  background: #16a34a;
+}
+
+.toggleThumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 15px;
+  height: 15px;
+  border-radius: 999px;
+  background: #ffffff;
+  transition: transform 0.15s ease;
+}
+
+.toggleThumbOn {
+  transform: translateX(15px);
+}
+
+.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11px;
+}

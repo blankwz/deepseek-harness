@@ -1,0 +1,19 @@
+language: bash
+message: git archive 直接在当前仓库配置下打包：工作区若为 autocrlf=true，行尾转换会静默泄漏进发布产物，字节级与提交 blob 不一致。改为显式固定转换：git
+  -c core.autocrlf=input archive ...，并用 git show HEAD:<path> 的 bytes 与归档内容逐字节比对（参数化
+  autocrlf=true/false 两种 checkout 验证）。
+rule:
+  all:
+  - kind: command
+    regex: ^\s*git\s+archive\b
+  - not:
+      has:
+        kind: word
+        regex: core\.autocrlf|autocrlf
+files:
+- '**/*.sh'
+- '**/scripts/**'
+note: 命中未用 -c core.autocrlf=input 固定行尾转换的 git archive 打包命令（含续行）。修复后的脚本不再调用 git archive，0
+  命中。
+id: r-python-g524afb
+severity: warning

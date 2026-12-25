@@ -1,0 +1,25 @@
+language: typescript
+files:
+- '**/*.ts'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+rule:
+  pattern: this.$OBS = defer($$$).pipe(shareReplay($$$))
+message: 'nc$ is built with defer(...).pipe(shareReplay(...)): it caches only one
+  connection forever. After a terminal close/reconnect, new subscribers keep getting
+  the stale, dead connection and status$ follows the wrong one. Classify the stream
+  by what its readers rely on: replay must track the *current* connection across re-establishment
+  (e.g. expose a ReplaySubject that emits each established connection and switchMap
+  onto it), not just the first one. Also avoid blanket replay defaults with ad-hoc
+  carve-outs — each consumer-visible stream needs an explicit justification (and a
+  reconnect/crash-recovery test) that the replayed value is still valid.'
+note: Targets the pre-fix shape where a lazily-dialled observable is frozen via shareReplay.
+  The fix replaces it with switchMap(() => this.established) over a ReplaySubject,
+  so shareReplay-based caching of nc$ no longer appears; the pattern is narrow enough
+  to not flag other shareReplay uses.
+id: r-python-g03a29c
+severity: warning

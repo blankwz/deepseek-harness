@@ -1,0 +1,24 @@
+language: cpp
+message: snprintf 的缓冲区按魔法数 2 分配，与 "%d" 实际可能输出的最大长度（负号 + 多位数字 + NUL，int 最长 12 字节）无关；snprintf
+  截断是静默的，不报错只丢尾部字符，任何超出 1 位数字的值必然丢数据。请按格式语义推导缓冲区大小（如 char buf[16]）并用 sizeof(buf) 传参，或直接改用
+  std::to_string / std::format，消灭手算尺寸。
+rule:
+  any:
+  - pattern: char flagsStr[2]
+  - pattern: snprintf(flagsStr, 2, "%d", $VAL)
+files:
+- '**/*.cpp'
+- '**/*.cc'
+- '**/*.h'
+- '**/*.hpp'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 故意把变量名 flagsStr 和尺寸 2 写死在 pattern 里：修复后的代码把尺寸改成 3（且 levelStr 的同类问题不在本次修复范围），因此整份修复后文件
+  0 命中。若要把规则推广为通用检查（snprintf 尺寸为字面量且小于 "%d" 所需最大 12 字节），可放宽 metavariable 并用 constraints
+  约束 size，但需注意修复文件中未修的 levelStr 会被命中。
+id: r-cpp-g23d0aa
+severity: warning

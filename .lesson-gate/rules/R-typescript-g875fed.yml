@@ -1,0 +1,18 @@
+language: typescript
+message: '版本号被手写成独立字面量（version: ''1.0.2''），与 package.json 中的权威版本没有单一事实来源，发版时容易漏改导致
+  MCP registry 与 npm 包版本脱节。请改为从 package.json 导入：import pkg from ''../package.json''
+  with { type: ''json'' }; 然后 version: pkg.version，或由发布脚本/CI 从 package.json 生成并校验。'
+rule:
+  kind: pair
+  has:
+    field: value
+    kind: string
+    regex: ^'1\.0\.2'$
+files:
+- '**/*.ts'
+- '**/*.tsx'
+- '**/*.js'
+note: 刻意收窄：只命中本次脱节的字面量 '1.0.2'，保证修复后（version 升为 1.0.3 或改为 pkg.version）0 命中。落地根治方案应是移除字面量、统一从
+  package.json 读取，而非依赖此规则逐个改号。
+id: r-typescript-g875fed
+severity: warning

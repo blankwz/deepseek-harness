@@ -1,0 +1,12 @@
+language: typescript
+message: 手写 'Node.string(p) === '' 判断空段落，绕过了库封装的状态查询（如 DomEditor.isSelectedEmptyParagraph），边界条件（选区跨节点、空
+  children、void 元素）与封装实现不一致，配合 mode:'highest' 会误删更多内容。请改用封装好的状态查询 API，并在破坏性操作前显式断言前提。
+rule:
+  pattern: if ($P && Node.string($P) === '') { $$$BODY }
+files:
+- '**/*.ts'
+- '**/*.tsx'
+note: 通过结构模式精确匹配手写空段落判断 + Node.string 的错误写法；修复后的 DomEditor.isSelectedEmptyParagraph(editor)
+  调用不会被命中。
+id: r-react-g19539f
+severity: warning

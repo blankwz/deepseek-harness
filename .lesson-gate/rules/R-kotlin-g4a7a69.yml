@@ -1,0 +1,18 @@
+language: typescript
+message: 破坏性读取队列（get-and-clear）：一次调用既取走又删除原生数据，而持久化要等整个异步写链路完成——中间 OS 冻结 I/O、写入失败或进程被杀都会造成取走即丢失。改成
+  peek-then-ack：先只读（peek），等 await flushPendingWrites() 且无持久化失败/缓冲中的变更后才调用 ack 删除。
+rule:
+  pattern: const $Q = androidInterface.getWidgetDoneQueue?.()
+files:
+- '**/*.ts'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 故意只匹配'getWidgetDoneQueue?.() 直接作为 const 初始化器'这一窄模式：修复后的写法里该调用只出现在 ack 存在时的三元表达式
+  fallback 分支（initializer 是 ternary_expression），不会命中；修复后也无其他把 get-and-clear 结果直接赋给单个
+  const 的代码，保证修复后文件 0 命中。
+id: r-kotlin-g4a7a69
+severity: warning

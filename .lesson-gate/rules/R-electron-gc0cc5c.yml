@@ -1,0 +1,13 @@
+language: typescript
+message: 版本号被硬编码为字面量，与 package.json 形成两个事实来源，发版时容易漏同步导致线上版本不一致。应改为从 package.json 读取：import
+  pkg from '../package.json'; const APP_VERSION = pkg.version;（或构建时 define 注入）。
+rule:
+  pattern: const $V = $VAL
+note: 仅命中 VERSION/APP_VERSION 形如 'x.y.z' 的字面量赋值；不会命中修复后从 package.json 读取的写法。
+id: r-electron-gc0cc5c
+severity: warning
+constraints:
+  V:
+    regex: ^(?i)(APP_)?VERSION$
+  VAL:
+    regex: ^["']\d+\.\d+\.\d+["']$

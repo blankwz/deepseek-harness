@@ -1,0 +1,17 @@
+language: javascript
+message: 直接篡改 sidebar 组件的内部状态字段（workspaceSidebar.expanded[...] = true），等同于把『连不上』当成『状态没变』直接覆盖外部所有权内的数据：组件内部对展开状态可能有自己的同步/持久化逻辑，外部裸写会被静默丢失或与组件状态不一致（存活但失联被覆盖重启的同构错误）。应通过组件暴露的方法（如
+  workspaceSidebar.setExpanded(path, true)）更新状态，让组件自己负责回收与同步。
+rule:
+  pattern: workspaceSidebar.expanded[$KEY] = true
+files:
+- '**/*.js'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 规则刻意只命中外部直接赋值 workspaceSidebar.expanded 的写法；修复后代码已改为调用 workspaceSidebar.setExpanded(...)，且
+  expanded 字段不再从组件实例上暴露，因此修复后的文件 0 命中。
+id: r-python-g5828a6
+severity: warning

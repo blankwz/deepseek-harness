@@ -1,0 +1,16 @@
+language: bash
+message: 测试脚本在设置沙箱环境变量时没有先 `unset LLAMA_SERVER_URL`。模型服务地址的唯一来源是共享的 model_server 模块与
+  LLAMA_SERVER_URL 约定；若测试继承开发者 shell 里的 LLAMA_SERVER_URL，默认值断言就会环境耦合、结果不稳定。请在设置环境变量的地方紧跟着加一行
+  `unset LLAMA_SERVER_URL`，先清环境再断言默认值。
+rule:
+  pattern: export STUB_DIR=$S
+  not:
+    precedes:
+      pattern: unset LLAMA_SERVER_URL
+files:
+- '**/*.test.sh'
+- '**/*.test.bash'
+note: 利用 `precedes` 检查紧随其后的兄弟节点：修复后的脚本在 `export STUB_DIR=...` 之后紧跟 `unset LLAMA_SERVER_URL`，因此
+  0 命中；修复前的脚本下一行是 `scenarios=...`，命中。规则只抓这个具体的缺失场景，避免在其它仓库乱报。
+id: r-python-g4279c0
+severity: warning

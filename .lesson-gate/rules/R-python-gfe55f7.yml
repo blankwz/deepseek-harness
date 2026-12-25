@@ -1,0 +1,23 @@
+language: javascript
+message: 异步调用被 await 悬空/在 catch 中静默吞掉错误：错误被本地演示环境的『全绿』掩盖，资源引用方（HTML script 标签、调用方）与提供方（服务器路由表、被调用函数签名）是两份手工清单，没有校验机制保证对齐。新增依赖（如
+  chess.min.js、client-side move 计算）时必须同步更新所有 serve 路径并集中管理（如 STATIC_FILES 映射表）；调用
+  async 函数要么 await 并处理失败，要么显式降级（setBadge(...,'unknown') + console.warn），绝不能用硬编码假数据伪装成成功状态。
+rule:
+  any:
+  - pattern: await this.executeMove($$$)
+  - pattern: await this.fetchLegalMoves($$$)
+  - pattern: console.warn("Could not fetch server status:", err)
+files:
+- web/**
+- '**/*.js'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 命中修复前文件中的 >> 行（await this.executeMove / await this.fetchLegalMoves / 状态获取失败被吞掉的
+  console.warn），修复后文件中 executeMove/fetchLegalMoves 已改为同步客户端计算、调用处不再 await，且 catch
+  改为显式降级，三条 pattern 均不再命中，修复后 0 命中。pattern 写法均为 ast-grep 支持的普通调用表达式，无需手写 kind。
+id: r-python-gfe55f7
+severity: warning

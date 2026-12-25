@@ -1,0 +1,34 @@
+language: typescript
+message: 'Check-then-act across an await: the menu handler validates `file` (existence/role/generation)
+  only before kicking off `host.makeAkashic(...)`, then acts on it inside `.then(...)`
+  without re-checking that `file` is still the live vault node. Between menu build
+  and promise resolution the file may have been renamed, deleted, or replaced, so
+  the share is performed against a stale object — a failure path that corrupts state.
+  Re-validate after the async step: capture `const path = file.path`, and guard the
+  `.then` callback with `file.vault.getAbstractFileByPath(path) === file` (or re-derive
+  a nodeId via `host.shareNodeId(...) === nodeId`) before calling `host.share(...)`.'
+rule:
+  pattern: $H.makeAkashic($$$ARGS).then($CB)
+files:
+- '**/*.ts'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 'Narrowly targets the exact defect: a `makeAkashic(...).then(cb)` chain whose
+  callback acts on the captured `file` without re-validating it against the vault
+  (via `getAbstractFileByPath`). The fixed code re-checks `file.vault.getAbstractFileByPath(path)
+  === file` inside the callback, so it is excluded by the constraint. The second corrected
+  site (onClick guarded by `host.shareNodeId(...) === nodeId`) does not contain a
+  makeAkashic chain and is never matched.'
+id: r-python-g7272ba
+severity: warning
+constraints:
+  CB:
+    not:
+      has:
+        pattern: $F.getAbstractFileByPath($$$)
+        stopBy: end

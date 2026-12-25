@@ -1,0 +1,26 @@
+language: typescript
+message: 分页式 list API（如 Drive files.list）的单次响应只是'当前页'而非完整结果，直接 return 本次 data.files
+  会静默截断数据：测试环境数据量小于一页时全绿，生产数据超过一页后结果不完整且无报错。应循环翻页消费 nextPageToken，把每页结果累计后统一返回（do
+  { ... pageToken = res.data.nextPageToken } while (pageToken)）。
+rule:
+  pattern: return $RES.data.files || []
+  inside:
+    stopBy: end
+    has:
+      stopBy: end
+      pattern: this.drive.files.list($$$ARGS)
+      not:
+        has:
+          pattern: 'pageToken: $T'
+files:
+- '**/*.ts'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 只命中'调用 this.drive.files.list 且请求里没有 pageToken、又把当次 data.files 直接 return'的写法；修复后的代码请求带
+  pageToken、return 的是累计的 allFolders，不会命中。
+id: r-typescript-g6d5a49
+severity: warning

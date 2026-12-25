@@ -1,0 +1,25 @@
+language: cpp
+message: 'CountMap keyed directly by the raw Protect value only counts exact literal
+  matches; memory-protection constants are bitmask-combinable (e.g. PAGE_GUARD | PAGE_READWRITE),
+  so composite/unknown values silently fall outside all reported categories. Iterate
+  a known flag set and test membership with &: if (Protect & flag) CountMap[flag]++;'
+rule:
+  pattern: CountMap[$KEY]++
+constraints:
+  KEY:
+    regex: Protect$
+files:
+- '**/*.cpp'
+- '**/*.cc'
+- '**/*.cxx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 'Targets the exact-match keying bug: CountMap[<expr ending in Protect>]++ on
+  the raw Protect field. The fix replaces this with a flag-array loop (CountMap[PagePermissions[dwX]]++)
+  whose index is not Protect, so it is not matched.'
+id: r-cpp-g064e9d
+severity: warning

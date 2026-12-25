@@ -1,0 +1,16 @@
+language: bash
+message: 用命令替换 $(pythonexe ...) 包住交互式脚本会把子进程 stdout 接到管道而非 TTY：脚本里 read 前的提示、菜单、进度全部被吞进变量而不显示，用户看不到输入线索，表现为无限挂死。这不是时序或负载问题，而是
+  stdout 被 pipe 化后交互协议被破坏。请让交互程序直接面向终端运行；需要数据传递时把 stdout/stderr 写到文件（如 > .stdout 2>
+  .stderr）再读取，交互提示一律走 stderr（stderr 不受 $( ) 捕获影响）。
+rule:
+  any:
+  - pattern: $V=$(pythonexe $$$ARGS)
+  - kind: variable_assignment
+    has:
+      kind: command_substitution
+      has:
+        pattern: pythonexe $$$ARGS
+note: 只命中 var=$(pythonexe ...) 这种把交互式 Python 脚本包进命令替换的写法。修复后代码中 python 调用要么裸跑、要么重定向到文件，而
+  $(cat ...) 读取结果文件不属于本 bug，不会被命中。
+id: r-python-g268967
+severity: warning

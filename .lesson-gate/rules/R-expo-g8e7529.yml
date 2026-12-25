@@ -1,0 +1,24 @@
+language: javascript
+message: 协议握手的可选字段被 AND 串联强制校验：sessionId 缺席与 protocolVersion 不合格共用同一个笼统的 throw 'invalid_response'，无状态服务端只要不返回
+  session id 就整链报废，且线上无法定位死在哪一步。应改为：可选字段（如 sessionId）缺席则跳过、不阻塞（`if (typeof sessionId
+  === 'string' && valid(...)) headers[...] = sessionId`）；必填字段单独校验、单独抛错；并引入 progress.stage
+  标记器，每过一个里程碑更新，catch 时写入审计以定位失败阶段。
+rule:
+  kind: if_statement
+  regex: typeof \w+ !== 'string'[\s\S]*typeof init\.protocolVersion !== 'string'
+  has:
+    stopBy: end
+    pattern: throw new Error('invalid_response')
+files:
+- '**/*.js'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 通过 if 条件同时包含 sessionId 类检查与 init.protocolVersion 检查、且体内 throw new Error('invalid_response')
+  来锁定'多字段 AND 串联 + 笼统报错'的写法。修复后代码把 sessionId 检查拆成独立的正向守卫（typeof ... === 'string'），不再满足该
+  if 条件的 regex，故 0 命中。
+id: r-expo-g8e7529
+severity: warning

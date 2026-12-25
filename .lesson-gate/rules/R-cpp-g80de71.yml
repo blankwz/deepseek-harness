@@ -1,0 +1,29 @@
+language: cpp
+message: std::stoll(const char*/wchar_t*) 的契约是读到 null 终止符为止，而 string_view/wstring_view::data()
+  只承诺 {ptr, len}，不保证在长度末尾有 '\0'；当 view 是更长缓冲区的前缀时会造成越界读（静默 UB）。请改为先物化成 std::string/std::wstring（保证
+  null 结尾）再传，例如 std::stoll(std::wstring(sv), nullptr, 16)；或改用显式长度契约的 API：std::from_chars(sv.data(),
+  sv.data() + sv.size(), value, 16)；或确保构造 view 时包含终止符 std::wstring_view sv{buf.c_str()}。
+rule:
+  any:
+  - pattern: std::stoll($VIEW.data(), $$$)
+  - pattern: std::stoll($VIEW.data(), $$$)
+constraints:
+  VIEW:
+    regex: ^(?:[A-Za-z_][A-Za-z0-9_:]*)?s(?:tring|tring_view|wstring|wstring_view)$|.*[Vv]iew$|sv|hex
+files:
+- '**/*.cpp'
+- '**/*.cc'
+- '**/*.cxx'
+- '**/*.h'
+- '**/*.hpp'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 规则聚焦最典型的契约误配：把 string_view/wstring_view 的 data() 直接作为第一个参数传给 std::stoll（要求 null
+  结尾的 C 接口）。修复后代码已改为把 view 传入自封装的 HexToRGB（内部物化），不再出现 stoll(view.data()) 形态，故 0 命中。生产代码建议保留
+  ignores 过滤测试夹具；若想全仓库排查可去掉 ignores。
+id: r-cpp-g80de71
+severity: warning

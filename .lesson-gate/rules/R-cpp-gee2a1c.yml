@@ -1,0 +1,24 @@
+language: cpp
+message: 脱敏正则清单是『按已知形状逐条枚举』的 allowlist：每条只覆盖写规则人当时想到的字面格式，新增的日志输出（命令行参数、HTTP 头、URL
+  userinfo、JWT）天然不在清单里，会静默泄漏。修复：1) 正则按类别系统性补齐覆盖；2) 用 QStringLiteral 包裹正则模式字符串（既是 Qt
+  惯例，也便于本规则定位清单条目）；3) 必须增加敏感 fixture 日志守卫测试，每新增一类敏感日志输出同步加 fixture 条目与断言。
+rule:
+  pattern: QRegularExpression($STR, $$$OPTS)
+files:
+- '**/*.cpp'
+- '**/*.cc'
+- '**/*.cxx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 命中脱敏清单里直接传裸字符串字面量（未用 QStringLiteral 包裹）的 QRegularExpression 条目，即本次手写正则 allowlist
+  的结构信号。修复后的每一行都以 QStringLiteral(…) 作为第一个实参，其节点是 call_expression 而非 string_literal，因此
+  0 命中。
+id: r-cpp-gee2a1c
+severity: warning
+constraints:
+  STR:
+    kind: string_literal

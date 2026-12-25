@@ -1,0 +1,15 @@
+language: typescript
+message: '遗留的调试用 console.log 会把内部对象暴露到用户控制台，且测试和构建不会拦截。请删除该日志；确需保留时收敛到受控的 debug 开关（如
+  if (import.meta.env.DEV) console.debug(...)），并在 ESLint 中配置 ''no-console'': [''error'',
+  { allow: [] }] 防止再次引入。'
+rule:
+  pattern: console.log($$$ARGS)
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 规则只匹配裸 console.log 调用，不匹配 console.debug 或被 DEV 开关包裹的写法，因此不会命中修复后的文件。
+id: r-typescript-gd9547b
+severity: warning

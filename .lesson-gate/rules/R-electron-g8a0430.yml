@@ -1,0 +1,17 @@
+language: typescript
+message: 库代码不要通过 declare global 扩写 Window 或裸引用 window 变量：这隐式依赖消费者 tsconfig 带 DOM lib
+  且类型增强文件被加载，在无 DOM/严格发布环境直接类型报错。应定义本地接口描述宿主注入的结构，再用 (globalThis as LocalInterface)
+  窄化读取，天然兼容 preload/contextBridge 沙箱（window !== globalThis）。
+rule:
+  pattern: window.electron
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 只捕获裸引用 window.electron 的硬依赖 DOM 全局写法；修复后代码全部通过本地接口 + globalThis 读取，不含 window.electron，0
+  命中。如需覆盖 declare global 扩写 Window，可另加一条针对 global_augmentation 内 interface Window
+  的规则。
+id: r-electron-g8a0430
+severity: warning

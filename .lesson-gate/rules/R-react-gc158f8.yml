@@ -1,0 +1,25 @@
+language: typescript
+message: 'This function still returns the bare LogArchiveCursor[] shape (and passes
+  raw driver values straight through), so the submit/return boundary sends data that
+  doesn''t match what the caller expects — exactly like v-model.number silently carrying
+  '''' for an optional numeric field. Normalize at the boundary: define an enriched
+  result type (e.g. LogArchiveCandidate = LogArchiveCursor & { bytes: number }), select
+  and convert the extra field (Number(row.bytes)), and declare the return type as
+  the enriched type instead of the raw cursor type.'
+rule:
+  kind: type_annotation
+  regex: :\s*Promise\s*<\s*LogArchiveCursor\s*\[\s*\]\s*>
+files:
+- '**/*.ts'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 'Matches any return type annotation `Promise<LogArchiveCursor[]>` (method signatures
+  and function signatures alike). The fixed code returns `Promise<LogArchiveCandidate[]>`,
+  which does not match. Intentionally narrow: it only flags functions still typed
+  to the raw cursor array, the exact signature left un-normalized in the buggy version.'
+id: r-react-gc158f8
+severity: warning

@@ -1,0 +1,23 @@
+language: cpp
+message: 检测到对疑似拼写错误 API `is_vaild()` 的调用：这是从 vendored/fork 依赖旧版头文件里的兼容别名抄写来的错误拼写（正确拼写应为
+  `is_valid()`）。双方互相印证导致本地单测发现不了；一旦依赖升级移除别名，所有调用点将集体编译失败。请将调用点改为依赖上游正式 API 名 `is_valid()`，并在升级子模块的
+  commit 中全量重编译（`-Wall` 零警告/零错误）验证，而不是只改 submodule 指针。
+rule:
+  kind: call_expression
+  regex: .*\bis_vaild\s*\(\s*\)\s*
+files:
+- '**/*.cpp'
+- '**/*.cc'
+- '**/*.cxx'
+- '**/*.h'
+- '**/*.hpp'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 'rule 通过 kind: call_expression + regex 精确匹配成员/函数名拼写错误 `is_vaild`，因此天然不会命中修复后正确拼写的
+  `is_valid()` 调用，也不会在其他仓库误报。若依赖项目保留了别名，建议同步在 vendored 头文件中删除别名让编译器暴露所有调用点。'
+id: r-cpp-ge24aa2
+severity: warning

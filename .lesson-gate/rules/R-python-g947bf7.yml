@@ -1,0 +1,20 @@
+language: typescript
+message: WebSocket 连接直接使用裸 this.url，未携带鉴权 token：绑定非回环地址（0.0.0.0）的服务端若不强制 token，安全属性就取决于部署参数而非代码校验，本地测试（走
+  127.0.0.1）结构性看不到该风险。应在建立连接前解析 token 并拼接到 URL（如 `?token=...`），或让服务端在'无 token 且非回环监听'时启动即
+  fail loud，而不是静默裸听。
+rule:
+  pattern: new this.WebSocketImpl(this.url)
+files:
+- '**/*.ts'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 故意只匹配 `new this.WebSocketImpl(this.url)` 这一处裸连写法：修复后的代码先取出 token、改写 URL（含 token
+  查询参数）再传给 WebSocketImpl，URL 不再是字面 `this.url`，因此 0 命中。规则刻意窄化以避免在其他仓库误报普通的 new WebSocket(url)
+  场景；如需覆盖其他实现类名，可放宽为 constraints 中 URL 为成员表达式的 `new $I(this.$F)`。
+id: r-python-g947bf7
+severity: warning

@@ -1,0 +1,23 @@
+language: typescript
+message: 假设 setFullScreen(false) 同步生效后在同一调用栈里立即 setBounds/setFullScreen(true)。窗口管理器的退出全屏是异步的（Linux/Windows
+  上 WM 尚未确认，setBounds 被忽略；macOS 原生动画会持续限制边界），结果是窗口仍在旧显示器上重新全屏。应等待 'leave-full-screen'
+  事件（并设置兜底超时）后再执行 setBounds + setFullScreen(true)，例如封装成 afterLeaveFullScreen(win,
+  place)。
+rule:
+  pattern: if ($W.isFullScreen()) $W.setFullScreen(false)
+files:
+- '**/*.ts'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 只命中『if (win.isFullScreen()) win.setFullScreen(false)』这种同步退出全屏的单语句形式——这正是错误经验中紧接
+  setBounds/setFullScreen(true) 的源头写法。修复后代码中对应的判断改为块语句体并调用 afterLeaveFullScreen(win,
+  place)（if (win.isFullScreen()) { afterLeaveFullScreen(...) }），不匹配该 pattern；修复后 afterLeaveFullScreen
+  内部裸调用的 win.setFullScreen(false) 也不带 if 守卫，同样不会命中。规则刻意保持窄匹配，避免在其他仓库把合法的 setFullScreen(false)
+  调用误报。
+id: r-electron-g518ebc
+severity: warning

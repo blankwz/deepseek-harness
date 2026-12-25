@@ -1,0 +1,23 @@
+language: cpp
+message: nonce/token 使用确定性哈希（如 hash(timestamp)）派生：时间戳等输入空间小且可枚举，同一时间粒度内两次调用必然碰撞，且攻击者可预测。nonce
+  的本质需求是『足够大的随机空间、不可预测』，不能拿伪熵当真熵。应改用语言提供的随机源（qrand/std::random_device，更推荐 RAND_bytes/getrandom
+  等 CSPRNG），并配合进程内计数器兜底防同进程碰撞。
+rule:
+  pattern: QCryptographicHash::hash($X.toAscii(), $H).toHex()
+files:
+- '**/*.cpp'
+- '**/*.cc'
+- '**/*.cxx'
+- '**/*.h'
+- '**/*.hpp'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 只命中『用确定性哈希（含 toAscii 的可枚举输入如 timestamp/username/request_id）派生应随机的值再 toHex』的写法；修复后代码为
+  return QString::number(qrand())，无 QCryptographicHash::hash(...toAscii()...).toHex()
+  结构，0 命中。规则刻意收窄到这一具体形态，避免在其他仓库对正常使用 QCryptographicHash 做摘要/校验的场景误报。
+id: r-cpp-gbcff0c
+severity: warning

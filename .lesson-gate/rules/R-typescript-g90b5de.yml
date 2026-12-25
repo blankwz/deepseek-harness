@@ -1,0 +1,21 @@
+language: typescript
+message: 接口声明了运行时对象上不存在的方法（observe/intercept）。这是从旧版 MobX 照搬的手写声明，调用会在运行时抛 TypeError。删除这些成员；接口与运行时的一致性应先用
+  `typeof (instance as any).method === "function"` 写守卫测试验证，再逐成员核对上游源码。
+rule:
+  kind: method_signature
+  has:
+    field: name
+    regex: ^(observe|intercept)$
+files:
+- '**/*.ts'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 匹配 interface 内的 method_signature，且方法名为 observe/intercept。修复后的文件已删除这两个成员，因此 0
+  命中；@ts-expect-error 守卫测试位于测试文件，被 ignores 排除。
+id: r-typescript-g90b5de
+severity: warning

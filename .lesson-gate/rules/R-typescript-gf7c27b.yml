@@ -1,0 +1,9 @@
+language: typescript
+message: '用 `||` 给可选数值参数兜底默认值会把合法的 0 吞掉（|| 是 falsy 检查而不是 null/undefined 检查），静默改写用户显式给出的边界值。改用
+  `??`（只对 null/undefined 兜底），或写 `x === undefined ? default : x`。'
+rule:
+  pattern: options.quality || 1
+note: 窄匹配：只命中 `options.quality || 1` 这一已知错误写法。合法值域含 0 的参数用 || 兜底是错误模式，而 `options.format
+  || 'png'` 中 format 的值域是字符串（空串一般无意义），故不纳入本规则，避免扩大误报面。
+id: r-typescript-gf7c27b
+severity: warning

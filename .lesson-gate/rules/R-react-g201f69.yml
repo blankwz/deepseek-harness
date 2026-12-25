@@ -1,0 +1,22 @@
+language: typescript
+message: i18n 复数不要用 "(s)" 把单复数合一，也不要把 one/other 写成相同内容：这产生 "1 byte(s)" 这类不地道英文，且复数机制的
+  one/other 分支退化为摆设，翻译者无法本地化。请在 one 分支写真正的单数形态（如 "byte"、"bank"），在 other 分支写复数形态（如
+  "bytes"、"banks"）；面向用户的字符串一律走 t() 集中管理。
+rule:
+  kind: string
+  regex: \((s|es)\)
+files:
+- '**/i18n/**'
+- '**/locales/**'
+- '**/locales.ts'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: '用 kind: string + regex 精确捕获 i18n 消息里 "(s)"/"(es)" 这种括号复数伪模板（如 ''slot(s) decrypted''、''byte(s)''）。修复后的文件里所有
+  one/other 分支都写成了真正的单复数形态且不含 "(s)"，因此 0 命中；只匹配含括号复数的字符串，不会误伤普通英文括号注释或不含 (s) 的重复 one/other
+  对（如 fpsEveryOutcome.title 这类刻意相同的文案）。'
+id: r-react-g201f69
+severity: warning

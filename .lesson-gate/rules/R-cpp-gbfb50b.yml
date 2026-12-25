@@ -1,0 +1,14 @@
+language: cpp
+message: 把 string_view::data() 直接传给 std::stoll 等 null-terminated C API：wstring_view
+  只是 (指针, 长度) 对，data() 指向的缓冲区不保证在 view 末尾有 '\0'，stoll 会越过 view 边界继续读取（切片前缀时静默越界解析）。请先拷贝一份
+  std::wstring(views) 再传给 C 风格 API，或改用按长度解析的 std::from_chars(views.begin(), views.end(),
+  v, 16)。
+rule:
+  pattern: std::stoll($VIEW.data(), $$$REST)
+note: 规则刻意只匹配 std::stoll(<view>.data(), ...) 这一确切形态：不匹配修复后文件中的 HexToRGB(hex) 调用，也不会误报拷贝为
+  std::wstring 后再传 data() 的正确写法。若同仓库还有 std::stoi/std::stoull 以相同方式误用，可仿写同类规则。
+id: r-cpp-gbfb50b
+severity: warning
+constraints:
+  VIEW:
+    regex: ^[A-Za-z_]\w*$

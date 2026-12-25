@@ -1,0 +1,29 @@
+language: typescript
+message: stale closure 读改写 state：这里先读取闭包捕获的 layers 快照做副作用，再用 setLayers(新值) 覆盖。setState
+  是异步批量处理的，并发更新后闭包里的 layers 是过期值，可能错删/丢失图层。请改用函数式更新 setLayers(currentLayers => { ...基于最新值操作...;
+  return freshLayers; })，并把 layers 从依赖数组中移除。
+rule:
+  all:
+  - pattern: setLayers($ARG)
+  - inside:
+      stopBy: end
+      has:
+        stopBy: end
+        pattern: layers.forEach($$$)
+constraints:
+  ARG:
+    kind: identifier
+files:
+- '**/*.ts'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 规则同时要求两个特征：(1) setLayers($ARG) 的实参是普通标识符（非函数式更新，修复后是箭头函数，kind 不满足）；(2) 同一作用域内存在
+  layers.forEach(...) 直接读取闭包 state（修复后读取的是 updater 参数 currentLayers，标识符名不同故 0 命中）。这样修复后的文件
+  0 命中，也不会在正常单次 setLayers(var) 的代码里误报。
+id: r-react-g2ee54c
+severity: warning

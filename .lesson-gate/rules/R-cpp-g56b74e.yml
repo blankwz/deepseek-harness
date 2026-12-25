@@ -1,0 +1,31 @@
+language: cpp
+message: 破坏性降级回退链：`A || B` 里 A 是可恢复（软）操作，B 是不可恢复（硬）操作。|| 的短路语义会在系统异常（权限、磁盘满、跨卷）这种最需要失败的时刻静默执行最危险的硬删除，且布尔返回值让调用方无法区分'没删成'和'永久删了'。正确做法：软操作失败时显式
+  return false / 上报错误，绝不静默换更狠的分支；降级只允许朝破坏性更小的方向进行。
+rule:
+  pattern: $SOFT || $HARD
+files:
+- '**/*.cpp'
+- '**/*.cc'
+- '**/*.cxx'
+- '**/*.h'
+- '**/*.hpp'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 命中形如 softDelete(x) || hardDelete(x) 的链式破坏性回退：左操作数函数名含 trash/soft/graceful/safe，右操作数必须是调用且函数名含
+  remove/rmtree/forceKill/hardDelete/unlink/wipe/destroy。修复后的正确写法用 if (!softA(x))
+  return false; 不含 ||，故 0 命中；普通 || 表达式因两侧函数名不符不会误报。
+id: r-cpp-g56b74e
+severity: warning
+constraints:
+  SOFT:
+    regex: (?i).*(trash|soft|graceful|safe).*
+  HARD:
+    kind: call_expression
+    has:
+      field: function
+      regex: (?i).*(remove|rmtree|forceKill|hardDelete|unlink|wipe|destroy).*
+      stopBy: end

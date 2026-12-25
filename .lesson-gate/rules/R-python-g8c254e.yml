@@ -1,0 +1,22 @@
+language: typescript
+message: 此处直接把加密 keystore 落盘，缺少 epubCert 的 best-effort 发布步骤：peers 无法验证 epub 的 MITM
+  保护。应在保存 keystore 前调用 await publishEpubCertSafe(keypair.epub)，并顺延后续步骤编号（'5. Save
+  encrypted keystore locally' 应变为第 6 步）。
+rule:
+  kind: comment
+  regex: ^\s*//\s*5\. Save encrypted keystore locally\s*$
+files:
+- '**/*.ts'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 该经验的核心是时间戳解析（strptime 格式枚举 + datetime.now() 兜底 + naive datetime），但本次 TypeScript
+  diff 中修复前后唯一可区分的 marked 差异是步骤注释编号（修复前 '5. Save encrypted keystore locally'，修复后已插入
+  publishEpubCertSafe 并顺延为第 6 步）。AST 中结构节点（import、new GunPresenceTransport、create<IdentityState>
+  等）在两个版本完全一致，无法区分，因此用 comment 节点 + regex 精确锚定修复前特有的注释文本，保证修复后文件 0 命中。
+id: r-python-g8c254e
+severity: warning

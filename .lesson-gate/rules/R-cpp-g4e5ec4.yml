@@ -1,0 +1,24 @@
+language: cpp
+message: 把窄字符字符串字面量（"..."）按宽字符拷贝进 wchar_t 缓冲区："..." 与 L"..." 类型不同（char* vs wchar_t*），memcpy
+  接受 void* 所以编译器不报错，strlen(...)*2 又凑不对正确的字节数，运行时路径解析会失败。请改用带 L 前缀的宽字面量并用类型化函数（如 wcscpy_s），或
+  memcpy(..., L"...", wcslen(L"...")*sizeof(wchar_t))。
+rule:
+  pattern: memcpy($DST, $SRC, $LEN)
+files:
+- '**/*.cpp'
+- '**/*.cc'
+- '**/*.c'
+- '**/*.h'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 约束 $SRC 的文本以 " 开头（窄字面量），L"..." 宽字面量文本以 L" 开头不会被命中，因此修复后的 memcpy(..., L"rdpwrap.ini",
+  ...) 不会误报。
+id: r-cpp-g4e5ec4
+severity: warning
+constraints:
+  SRC:
+    regex: ^"

@@ -1,0 +1,20 @@
+language: javascript
+message: 排序比较器中直接对可选字段调用 localeCompare（如 b.date.localeCompare(...)），当字段为 null/undefined
+  时会抛运行时异常。请先用默认值兜底：(b.date || '').localeCompare(a.date || '') 或使用 ?? 空值合并。
+rule:
+  pattern: $B.$F.localeCompare($A.$G)
+files:
+- '**/*.{js,jsx,ts,tsx}'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 只匹配形如 obj.field.localeCompare(obj2.field2) 的裸成员调用；修复后写法 (b.date || '').localeCompare(...)
+  的 callee 是括号表达式，不会被命中。
+id: r-react-ge323b6
+severity: warning
+constraints:
+  F:
+    regex: ^[a-zA-Z_][a-zA-Z0-9_]*$

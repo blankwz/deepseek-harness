@@ -1,0 +1,22 @@
+language: cpp
+message: connect 引用的信号名可能是拼错的（如 authorizedRequestReady，实际信号为 authorizedRequestDone）。SIGNAL()/SLOT()
+  宏把名字变成字符串，绕过编译器检查，拼错时编译链接都不报错，只在运行期静默失效、回调永不执行。请从头文件/QDoc 复制真实信号名，并改用编译期可校验的新式语法：connect(obj,
+  &KQOAuthManager::authorizedRequestDone, this, &TwitterCLI::onAuthorizedRequestDone);
+  或至少检查 connect 的返回值并 Q_ASSERT。
+rule:
+  pattern: connect($OBJ, SIGNAL(authorizedRequestReady()), $R, SLOT($$$))
+files:
+- '**/*.cpp'
+- '**/*.h'
+- '**/*.hpp'
+- '**/*.cc'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 只命中 SIGNAL 中拼写为 authorizedRequestReady（库中不存在的信号）的旧式 connect；修复后的 authorizedRequestDone
+  及新式指针语法均不命中。
+id: r-cpp-ge92ac1
+severity: warning

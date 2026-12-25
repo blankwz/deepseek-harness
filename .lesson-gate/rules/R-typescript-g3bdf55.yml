@@ -1,0 +1,20 @@
+language: typescript
+message: 'URL.pathname 是 URI 路径组件，保留了 percent-encoding（空格、#、%、~、非 ASCII 目录名不会解码），直接当文件系统路径会导致构建入口/配置在特定目录名下解析失败。请用
+  Node 的 fileURLToPath(new URL(...))（node:url）做 file: URL 到 OS 路径的转换。'
+rule:
+  pattern: new URL($$$ARGS).pathname
+files:
+- '**/*.ts'
+- '**/*.tsx'
+- '**/*.js'
+- '**/*.mjs'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 修复后代码是 fileURLToPath(new URL(...))，其内部不构成 new URL(...).pathname 这个 member_expression
+  结构，因此天然 0 命中；规则刻意不匹配 .pathname 之外的 URI 组件（如 .href），保持窄匹配以避免在其他仓库误报非路径用途。
+id: r-typescript-g3bdf55
+severity: warning

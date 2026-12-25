@@ -1,0 +1,20 @@
+language: typescript
+message: 调用返回 Promise 的 preprocess 时漏掉 await：拿到的 result 是 Promise 对象，解构 shouldNext/response
+  永远是 undefined，且内部 rejection 会变成 unhandled rejection。请在调用点直接 await：const result =
+  await (bot.connector as any).preprocess(httpContext);
+rule:
+  pattern: const $R = $X.preprocess($$$ARGS)
+files:
+- '**/*.ts'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 窄规则：只命中把 preprocess 的返回值直接赋给 const 变量、且赋值表达式不含 await 的写法。修复后的代码 `const result
+  = await (...).preprocess(...)` 结构为 `const $R = await $X.preprocess(...)`，与本 pattern（右侧直接是成员调用
+  call_expression）不匹配，因此 0 命中；正常同步调用其他方法或 await 过的调用均不受影响。
+id: r-typescript-g0faef1
+severity: warning

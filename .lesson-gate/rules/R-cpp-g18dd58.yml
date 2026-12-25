@@ -1,0 +1,27 @@
+language: cpp
+message: 两类问题：(1) AEAD 表条目是从别处手工复制后只改了部分字段，算法名 'AES-128/GCM' 与条目名 aes-256-gcm / 密钥长度
+  32 互相矛盾——字段间隐式耦合未同步，应补一致性断言或用测试校验 keyBitsFromName(name) == info.keyLen；(2) 先 reset
+  成员 unique_ptr 再把 .get() 传给下一个构造，把内部依赖提升为类成员，所有权/生命周期混乱。HKDF 只需一次性拥有的 HMAC(Hash)
+  链，应内联构造：kdf.reset(new Botan::HKDF(new Botan::HMAC(new Botan::SHA_160())))，让外层独占整条所有权链。
+rule:
+  any:
+  - pattern: $X.reset(new $T($Y.get($$$)))
+  - kind: initializer_list
+    has:
+      pattern: '{"aes-256-gcm", {"AES-128/GCM", $$$}}'
+files:
+- '**/*.cpp'
+- '**/*.cc'
+- '**/*.cxx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 第一个子规则命中『先 reset 成员 unique_ptr、再把 .get() 原始指针传给下一层构造』的依赖链写法（两行错误都会命中：msgAuthCode.reset(new
+  HMAC(msgHashFunc.get())) 与 kdf.reset(new HKDF(msgAuthCode.get()))）；修复后的内联写法不含 .get()，不会命中。第二个子规则精确命中
+  aes-256-gcm 条目里算法名写成 AES-128/GCM 的字段不一致复制粘贴错误；修复后同条目已改为 AES-256/GCM，且其他 AES-* 条目密钥长度一致，均不命中。constraints
+  等字段必须放在配置顶层，不得放在 rule 对象内。
+id: r-cpp-g18dd58
+severity: warning

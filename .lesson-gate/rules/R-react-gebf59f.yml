@@ -1,0 +1,28 @@
+language: typescript
+message: 失败路径用 `return false` 吞掉错误，且 loading 状态复位只写在函数末尾、没有 try/finally 保护：中间任何一步抛错（如对失败返回的
+  undefined 解构）都会跳过复位语句，UI 永久卡加载态。应把复位放入 finally，失败必须显式早返回（throw 或 return undefined），并对可能为空的入参给默认值、用
+  `??` 代替三元判空。
+rule:
+  kind: return_statement
+  has:
+    pattern: 'false'
+  inside:
+    stopBy: end
+    kind: arrow_function
+    has:
+      stopBy: end
+      pattern: if (response.ok) { $$$BODY }
+files:
+- '**/*.ts'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 规则刻意收窄：只命中『同一个 async 箭头函数里既有正向 `if (response.ok) {...}` 守卫、又在尾部 `return false`
+  吞错』的写法（修复前第 36 行）。修复后的正确代码改用 `if (!response.ok) return false` 且位于内层 request() 箭头函数中、外层用
+  try/finally 包裹，因此 0 命中。
+id: r-react-gebf59f
+severity: warning

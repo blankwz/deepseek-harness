@@ -1,0 +1,29 @@
+language: javascript
+message: 'Trust in a self-reported ''check'' is not enforcement: this code wires the
+  producer (Mappa ''Tangram'' + mapzen key + WEBGL canvas append) together with no
+  independent quality gate before consuming the artifact. Move the threshold/validity
+  check out of the producing step into the orchestrator: mechanically measure the
+  artifact (e.g. count lines, verify map provider/key), refuse or retry at most once
+  if it fails, and only then run the irreversible step. Keep prompt-level self-checks
+  as a cheap first filter, but never as the only gate — pair them with an external
+  verifier that can veto.'
+rule:
+  pattern: new Mappa('Tangram', $$$ARGS)
+files:
+- '**/*.js'
+- '**/*.jsx'
+- '**/*.mjs'
+- '**/*.cjs'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: Matches the Mappa 'Tangram' producer setup (the producing agent trusts its own
+  configuration with no external gate). The fixed version uses 'Mapbox' with an independently
+  provided key and a static image consumed only after the orchestrator has the artifact,
+  and the old lines are commented out — ast-grep parses comments as comment nodes,
+  so this pattern cannot match them.
+id: r-rust-ged605d
+severity: warning

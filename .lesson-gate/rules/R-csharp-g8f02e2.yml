@@ -1,0 +1,17 @@
+language: typescript
+message: 不要在运行时通过 helper 子命令现场补齐解压等第三方依赖（ensureArchiveTool）：这把本应内置打包的确定性依赖变成了对用户网络环境（DNS/防火墙/代理/GitHub）的运行时依赖，失败路径又只抛错不落盘，静默安装下无从排障。请把解包能力内置进已分发二进制：优先探测系统工具（File.Exists
+  + catch FileNotFoundException 返回 null），为 null 时走内置纯代码解包；所有失败分支统一写入返回码/输出到 $TEMP
+  日志后经单一出口报告。
+rule:
+  pattern: ensureArchiveTool()
+files:
+- '**/*.ts'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 刻意只命中 ensureArchiveTool 这个本次问题的标记函数（定义与两处调用），极窄以避免误报；若项目内该功能已内置化并重命名，规则自然失效。
+id: r-csharp-g8f02e2
+severity: warning

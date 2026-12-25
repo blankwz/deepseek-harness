@@ -1,0 +1,21 @@
+language: c
+message: 检测到非默认编译配置（#else / !C11-atomics 分支）里残留的旧式 barrier 写法 `if (order != mo_Relaxed)
+  osal_compiler_barrier();`。这条分支平时不被默认构建编译，重命名/接口变更时极易被漏改而静默腐烂。请：1) 重命名/改签名时 grep
+  全部条件编译变体，不只改编译到的那份；2) 为每个承诺支持的非默认配置建 EXCLUDE_FROM_ALL 的 build-only target，纳入 CI
+  矩阵显式编译（如 cmake --build build --target check-x-off），让这些分支在 CI 里始终有编译信号。
+rule:
+  pattern: if (order != mo_Relaxed) osal_compiler_barrier();
+files:
+- '**/*.c'
+- '**/*.h'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 该模式精确锁定修复前 mdbx.c 中 5 处 `if (order != mo_Relaxed) osal_compiler_barrier();`（行
+  152-153、170-171、212-213、238-239、320-321）；修复后文件中该写法已被 osal_memory_fence(osal_fence_producer/consumer)
+  方案完全替换，0 命中。单独的裸 osal_compiler_barrier() 调用在两个版本中均存在，因此规则特意不匹配裸调用，只抓这个 if 守卫组合，避免误报。
+id: r-cpp-g6ae97b
+severity: warning

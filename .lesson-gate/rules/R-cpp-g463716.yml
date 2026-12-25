@@ -1,0 +1,20 @@
+language: cpp
+message: 资产过滤只按单一后缀 .zsync 排除，checksum/签名等元数据资产（.sha256/.sig/.asc/SHA256SUMS）仍被当作可安装产物下载。下载→安装缺少
+  SHA-256 完整性校验门禁，HTTP 成功不代表内容正确。应改为统一的 isChecksumOrSignatureFile(...) 过滤所有元数据资产，并在消费（安装）前插入显式
+  verify 步骤：verifyDownloadedAsset(release, asset, file) 失败即删除文件并终止。
+rule:
+  pattern: if ($ASSET.endsWith(QStringLiteral(".zsync"), $$$)) { $$$ }
+files:
+- '**/updater/**'
+- '**/updater*/**'
+- '**/*Updater*'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 只命中“条件里直接出现 .zsync 后缀排除”这种窄写法；修复后 if 条件是 isChecksumOrSignatureFile(asset.name)（无
+  endsWith 调用），且 .zsync 判断被移入无 if 包裹的辅助函数体内，故修复后 0 命中。
+id: r-cpp-g463716
+severity: warning

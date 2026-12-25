@@ -1,0 +1,22 @@
+language: cpp
+message: 不要用空指针解引用作为主动崩溃/中止手段：这是未定义行为，编译器可能把这条语句优化掉，安全检查会静默失效——程序不崩溃地继续运行，比崩溃更糟。请改用语义明确的受控终止，如
+  qFatal("...") / std::abort()，并附带诊断信息。
+rule:
+  pattern: $CAST($$$)->event($$$)
+files:
+- '**/V2RayKernelInteractions.cpp'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+constraints:
+  CAST:
+    regex: reinterpret_cast|static_cast|const_cast
+note: 'pattern $CAST($$$)->event($$$) 同时命中 ((QObject*)nullptr)->event(nullptr) 与 reinterpret_cast<QObject*>(0)->event(nullptr)；修复后文件已改用
+  qFatal，不会命中。files 收紧到目标文件以避免在别的仓库对合法的 obj->event(...) 调用误报；若要在全仓库生效，可改为 rule.allOf:
+  [{pattern: ''$OBJ->event($$$)''}, {has: {stopBy: end, anyOf: [{pattern: ''nullptr''},
+  {kind: ''number_literal''}]}}] 并去掉 constraints。'
+id: r-cpp-g1d345b
+severity: warning

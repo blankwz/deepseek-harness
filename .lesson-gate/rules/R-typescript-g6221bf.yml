@@ -1,0 +1,23 @@
+language: typescript
+message: '空数组字面量未标注类型：`const $P = []` 会被 TypeScript 推断为 never[] 或 any[]（evolving array），后续
+  push 具体对象（如 PuterContentPart）时与下游期望的元素类型不一致，导致编译期才暴露错误。请在声明处显式标注元素类型，例如 `const parts:
+  PuterContentPart[] = [];` 或使用 `const parts = [...] as PuterContentPart[];`，把类型安全从编译期失败提前到声明期确定。'
+rule:
+  any:
+  - pattern: const $P = []
+  - pattern: let $P = []
+  - pattern: var $P = []
+files:
+- '**/*.ts'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+- '**/*.d.ts'
+note: '规则刻意只匹配初始化为空数组字面量且无类型标注的声明，修复后写法 `const parts: PuterContentPart[] = []` 因带类型标注不会被命中；修复后文件中的
+  usage 对象字面量等也不匹配该结构。'
+id: r-typescript-g6221bf
+severity: warning

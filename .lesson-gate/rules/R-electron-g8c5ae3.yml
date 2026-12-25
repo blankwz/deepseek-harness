@@ -1,0 +1,23 @@
+language: typescript
+message: busctl monitor 带 SERVICE 位置参数会全量订阅整个 peer：systemd 262 起 monitor 带位置参数时会忽略
+  --match，导致同一 peer 上无关的高频流量（ksystemstats 传感器信号、其它应用的 portal 调用）被全部灌进主进程逐行解析。过滤条件必须放在
+  --match 里且去掉 SERVICE 位置参数，让过滤在内核侧生效：const MONITOR = ['--user', '--match', "type='signal',interface='...',member='...'",
+  'monitor']。
+rule:
+  any:
+  - pattern: 'const $$$NAME: $$$T = [''--user'', ''monitor'', $$$SERVICE]'
+  - pattern: const $$$NAME = ['--user', 'monitor', $$$SERVICE]
+files:
+- '**/*.ts'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 只命中形如 ['--user', 'monitor', <服务名>] 的 monitor argv：服务名紧跟 'monitor' 即为 peer 全量订阅。修复后的写法
+  argv 为 ['--user', '--match', ..., 'monitor']，'--match' 出现在第二个位置、'monitor' 是末尾参数，均不命中；PORTAL_READ（'call'
+  子命令）也不命中。
+id: r-electron-g8c5ae3
+severity: warning

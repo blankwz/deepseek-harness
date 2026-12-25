@@ -1,0 +1,18 @@
+language: bash
+message: 在唯一开发机上跑通后，把平台假设（systemd）与当时环境快照直接烙进 bootstrap：只要 systemctl 存在就启用写死名字的 timer，没有平台分派（launchctl/%~dp0/$PREFIX/%h），换设备/换用户即失效，且本地全绿无法发现。正确做法：平台差异交给安装目标自己的机制做分支（如
+  uname/launchctl vs systemctl），先校验仓库工件存在（缺 src/ 或 pyz 时给出可操作错误再 exit 1），启动器用相对/可解析引用而不是把
+  REPO_DIR 快照写死进 heredoc 生成的脚本，并在 CI 矩阵的真实目标 OS 上跑 bootstrap 冒烟测试。
+rule:
+  pattern: '[[ $C ]] && command -v systemctl >/dev/null 2>&1'
+files:
+- '**/*.sh'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 刻意收窄：只命中『单一布尔快照 flag && 直接依赖 systemctl 就启用固化 timer』这一写法（修复前第 63 行）。修复后把 flag
+  改为 ENABLE_TIMER 并先按 uname 分派 macOS/Linux（条件顺序与结构均不同），不会命中；启动器 heredoc 本身修复后仍保留，无法区分，故不纳入命中面。
+id: r-python-gdb785d
+severity: warning

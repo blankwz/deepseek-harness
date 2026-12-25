@@ -1,0 +1,18 @@
+language: typescript
+message: 网络名/主机名等标识符在系统层面大小写不敏感，直接用 === / !== 比较会把大小写差异误判为不同。比较前显式归一化：x.name.toUpperCase()
+  !== currentName?.toUpperCase()（当前值可能为 undefined 时用可选链兜底）。
+rule:
+  pattern: $OBJ.name !== $VAL
+files:
+- '**/*.ts'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 修复后左侧变为 $OBJ.name.toUpperCase() 调用表达式，结构上不再匹配 $OBJ.name，因此修复后的文件 0 命中。规则刻意收窄到
+  .name 属性与右侧裸标识符/表达式的不等比较，避免在归一化比较、localeCompare 等正确写法上误报。
+id: r-typescript-g3e437d
+severity: warning

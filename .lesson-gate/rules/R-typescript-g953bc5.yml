@@ -1,0 +1,22 @@
+language: typescript
+message: 用真值判断 error 对象会吞掉空字符串等 falsy 的 reject 值：Promise reject 的值类型是 unknown，可以是任意
+  falsy 值，`if (error)` 在 reject('') 时不会 throw，`if (!error)` 反而走成功路径。应把『是否存在错误』与『错误值本身』分离，用显式的布尔状态标记（如
+  `let isError = false`，catch/`.catch` 里置 `isError = true`），再以 `if (isError)` 做控制流判断。
+rule:
+  any:
+  - pattern: if (error) $$$
+  - pattern: if (!error) $$$
+  - pattern: if (error && $$$) $$$
+files:
+- '**/*.ts'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 只命中以 `error`（或 `!error`、`error && ...`）作为 if 条件的真值检测写法。修复后代码用 `isError` 作为条件、`error`
+  仅作为被抛出/传递的值，因此不会命中修复后的任何一行。
+id: r-typescript-g953bc5
+severity: warning

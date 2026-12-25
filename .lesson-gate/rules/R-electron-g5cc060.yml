@@ -1,0 +1,33 @@
+language: typescript
+message: 接管了原生拖选（mousedown 上 preventDefault）后，拖动逻辑只响应 mousemove：指针静止在滚动容器边缘时 mousemove
+  不再触发，浏览器原生 autoscroll 已被禁用且没有替代机制，选择会卡死。修复方式：在 drag 状态里记录 clientY 与滚动容器，onDragMove
+  里先检查 e.buttons 兜住漏掉的 mouseup（并监听 window blur），再进入 requestAnimationFrame 循环（updateDrag），在循环里探测边缘带、按距离加
+  scrollTop，并用钳制后的新 y 重算选择。
+rule:
+  pattern: const onDragMove = $$$ARGS => { $$$BODY }
+  all:
+  - has:
+      pattern: if (!drag) return
+      stopBy: end
+  - not:
+      has:
+        pattern: $X.buttons
+        stopBy: end
+  - not:
+      has:
+        pattern: updateDrag
+        stopBy: end
+files:
+- '**/*.ts'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 只命中：名为 onDragMove 的箭头函数体里仅做 `if (!drag) return` 短路、既不检查 e.buttons（修复后用它兜住丢失的
+  mouseup）也不调用 rAF 持续滚动函数 updateDrag 的写法。修复后的 onDragMove 因含 `e.buttons & 1` 检查和 updateDrag
+  调用而 0 命中。
+id: r-electron-g5cc060
+severity: warning

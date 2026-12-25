@@ -1,0 +1,21 @@
+language: cpp
+message: 二进制键被直接 reinterpret_cast 为主机字节序整数读取，忽略了存储端序（键按 big-endian 写入）。在小端机器上数值完全错误。读取端必须做
+  be64toh 转换：uint64_t morton = be64toh(*reinterpret_cast<uint64_t*>(key.mv_data));
+  同时确认写入端成对使用 htobe64。注意本条规则只抓 const 声明后未转换的写法，修复后带 be64toh 的正确代码不会命中。
+rule:
+  pattern: const uint64_t $X = *reinterpret_cast<uint64_t*>($Y);
+files:
+- '**/*.cpp'
+- '**/*.cc'
+- '**/*.cxx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 刻意收窄：只匹配 `const uint64_t $X = *reinterpret_cast<uint64_t*>(...)` 这种一步到位的读取。修复后的代码先把
+  reinterpret 结果赋给非 const 变量、再单独 `morton = be64toh(morton)`，不满足 const 声明形态，因此整份修复后文件
+  0 命中。无符号减法判负（delta < 0 恒假）那类问题需要跨语句/跨函数分析 compareKeys 的返回表达式，单条模式规则容易误报，这里不并入。
+id: r-cpp-g79809d
+severity: warning

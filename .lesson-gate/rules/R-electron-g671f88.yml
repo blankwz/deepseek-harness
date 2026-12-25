@@ -1,0 +1,18 @@
+language: bash
+message: electron-builder 的环境变量是“存在即启用”语义：即使 CSC_LINK 为空字符串，也会被当作显式签名请求而失败；且不显式传 --publish
+  never 时，CI/tag 环境会隐式触发 publish 副作用。禁用证书发现时应 unset CSC_LINK/CSC_KEY_PASSWORD，并在命令上显式固定副作用：`CSC_IDENTITY_AUTO_DISCOVERY=false
+  npx electron-builder --mac --publish never`。
+rule:
+  all:
+  - pattern: CSC_IDENTITY_AUTO_DISCOVERY=false npx electron-builder $$$ARGS
+  - not:
+      has:
+        stopBy: end
+        kind: word
+        regex: publish
+files:
+- '**/*.sh'
+note: 只命中『仅关 auto-discovery 且未显式传 --publish never』的 electron-builder 调用；修复后的命令带 --publish
+  never，不会命中。禁用前 look-around 正则不兼容 ast-grep，故用 not+has 结构替代。
+id: r-electron-g671f88
+severity: warning

@@ -1,0 +1,20 @@
+language: typescript
+message: 三斜线引用硬编码指向 node_modules 里 @types/node 的具体版本目录（ts3.2/index.d.ts），这是为绕过模块解析问题临时改出来的写法：本地工具链能解析，npm
+  消费方却拿到语义漂移的入口。请删除 relative 指进 node_modules 的引用，类型一律走 import / @types 包名，包入口 main
+  必须指向 dist 构建产物并在发布前用全新项目 npm install 冒烟验证。
+rule:
+  kind: comment
+  regex: ///<reference\s+path\s*=\s*"[^"]*node_modules/@types/node/ts3\.2/index\.d\.ts"
+files:
+- '**/*.ts'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: '修复后文件的引用路径是 ../node_modules/@types/node/index.d.ts（无 ts3.2 版本目录），因此 regex 限定
+  ts3.2/ 保证修复后 0 命中；用 kind: comment + regex 捕获三斜线引用注释，避免猜测不存在的 tree-sitter 节点名。'
+id: r-electron-g3e2308
+severity: warning

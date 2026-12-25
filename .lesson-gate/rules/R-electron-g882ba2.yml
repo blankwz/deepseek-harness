@@ -1,0 +1,21 @@
+language: typescript
+message: 从 'bgutils-js' 根入口导入会命中该包 exports 的 node 条件入口，把依赖 Node 内置模块（如 node:stream）的代码打进浏览器/preload
+  bundle，本地构建与类型检查全绿但运行时报 'node:stream' not found。改为显式导入 browser 子路径导出，例如 import {
+  BotGuardClient, getChallenge } from 'bgutils-js/botguard'，或在 bundler resolve.alias
+  中把 'bgutils-js' 钉到 'bgutils-js/browser'。
+rule:
+  pattern: import $$$A from 'bgutils-js'
+files:
+- '**/*.ts'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 只命中从包根路径 'bgutils-js' 的裸导入（双入口包默认解析到 node 入口）。修复后代码全部走 'bgutils-js/botguard'、'bgutils-js/utils'、'bgutils-js/webpo'、'bgutils-js/shared-types'
+  等子路径导出，均不匹配。如其他通用包存在同样双入口问题，可把 pattern 中的包名换成对应包（或在 constraints 里参数化）并逐个确认其 package.json
+  exports 含 node/browser 双条件后再启用。
+id: r-electron-g882ba2
+severity: warning

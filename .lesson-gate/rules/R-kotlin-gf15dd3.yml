@@ -1,0 +1,19 @@
+language: typescript
+message: 跨进程队列用 get-and-clear 读取：拿到数据的瞬间持久化副本就被删除，而后续写盘（flush）是异步且可能永不完成（renderer
+  进程被冻结/杀死），任何失败都无法重放，投递语义退化为『至多一次』。改为 peek（读不清除）→ 应用变更 → await flushPendingWrites
+  且确认无持久化失败/无缓冲变更后，才按内容精确 ack。
+rule:
+  pattern: const $Q = androidInterface.getWidgetDoneQueue?.()
+files:
+- '**/*.ts'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 只匹配『const queueJson = androidInterface.getWidgetDoneQueue?.()』这一消费即清空的写法。修复后的文件中
+  getWidgetDoneQueue 调用出现在三元表达式的 legacy fallback（且赋值目标是 ack 分支之外的 queueJson，结构不同），不会被命中；其他仓库里只要不是这种直接的
+  get-and-clear 消费赋值也不会报。
+id: r-kotlin-gf15dd3
+severity: warning

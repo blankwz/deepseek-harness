@@ -1,0 +1,13 @@
+language: typescript
+message: '菜单 label 使用 t() 传入 i18n key，但 zh-CN 资源里该 key 的 value 是从 en 原样复制的英文占位——类型与测试都无法发现漏译，中文界面会显示英文。修改：不要用
+  t() 去覆盖 Electron 内置 role 的标准本地化文案（role 自带各语言翻译，直接写 { role: "quit" } 即可）；自定义菜单项必须确认
+  zh-CN.json 中对应 key 写的是真正译文，而不是复制来的英文。'
+rule:
+  any:
+  - pattern: '{ role: $ROLE, label: t($KEY) }'
+  - pattern: '{ label: t($KEY), click: $$$ }'
+note: '命中两类错误写法：给 Electron role 覆盖 label: t(...)（修复后应直接省略 label，使用 role 内置本地化），以及
+  Help 菜单里 label: t(...) + click 的自定义项（修复后改为不经过 i18n 占位、不再以未翻译 key 形式出现）。修复后文件中不存在任何
+  label: t(...) 写法，因此 0 命中；规则只在菜单对象结构内匹配 t() 调用，不会在其它代码里乱报。'
+id: r-electron-g64cc9b
+severity: warning

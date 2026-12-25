@@ -1,0 +1,17 @@
+language: c
+message: 向复合缓冲区偏移（psz_basename）写入外部文件名时未传剩余容量，库函数按源字符串长度写入，可能导致缓冲区溢出。改为先断言源长度，写入中间缓冲区，再用显式计算的剩余空间（sizeof(psz_fullpath)
+  - length - 1）做边界拷贝。
+rule:
+  pattern: iso9660_name_translate_ext($$$ARGS, psz_basename, $$$REST)
+files:
+- '**/*.c'
+- '**/*.h'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 只命中第二个实参是 psz_basename 的 iso9660_name_translate_ext 调用；修复后调用改用 target_path 作为中间缓冲区，不会被命中。
+id: r-cpp-g2ad64e
+severity: warning

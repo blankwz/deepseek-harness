@@ -1,0 +1,17 @@
+language: typescript
+message: Devtools 依赖被静态 import，__DEV__ 守卫只能让调用被 DCE，import 语句仍会把整个依赖图打进生产包。改为在守卫内
+  `await import('@vue/devtools-api')` 动态引入，使其成为按需异步 chunk，生产产物彻底不含该依赖。
+rule:
+  pattern: import { $$$ } from '@vue/devtools-api'
+files:
+- '**/*.ts'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 只匹配对 @vue/devtools-api 的具名静态 import；修复后的代码用 `await import('@vue/devtools-api')`，不会命中本规则。
+id: r-react-g2ebb18
+severity: warning

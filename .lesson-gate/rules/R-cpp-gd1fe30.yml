@@ -1,0 +1,24 @@
+language: cpp
+message: 异步唤醒链路把外部 Context 的裸指针直接交给 AsyncIO 回调，且没有携带 reply：跨线程回调时原 Context 可能已析构（悬垂指针），即使被唤醒客户端也收不到任何响应，blocking
+  pop 对新数据永远不返回。请改用拥有所有权的封装结构（如 ContexWithReply，含 ctx 与 reply，回调中先检查 channel 失效再 delete），并把
+  reply 随结构一起传入回调。
+rule:
+  any:
+  - pattern: $OBJ.AsyncIO($$$ARGS, $CB, &$CTX)
+  - pattern: $DB->UnblockKeys(*$CTX, true)
+files:
+- '**/*.cpp'
+- '**/*.cc'
+- '**/*.h'
+- '**/*.hpp'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 第一个子规则命中『把栈上/外部对象的取址 &ctx 作为异步回调数据传给 AsyncIO』的悬垂指针写法（修复后传的是 new ContexWithReply
+  拥有式对象，不命中）；第二个子规则命中『UnblockKeys(*ctx, true) 不携带 reply』的丢响应写法（修复后该调用变为三参数 UnblockKeys(*c->ctx,
+  true, c->reply)，不命中）。修复后的 t_list.cpp 应为 0 命中。
+id: r-cpp-gd1fe30
+severity: warning

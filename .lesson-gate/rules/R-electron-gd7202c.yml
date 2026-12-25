@@ -1,0 +1,18 @@
+language: typescript
+message: 不要用 `await img.decode()` 等待图片加载完成：decode() 的语义是『等浏览器决定解码』，在离屏/hidden 容器或超大图片上它可能永远
+  pending，并不保证加载完成。应改用 load/error 事件判断加载结果（监听器装好后再赋 img.src，缓存命中用 img.complete 同步处理），解码交给绘制时进行，绝不用
+  await decode() 来等加载。
+rule:
+  pattern: await $IMG.decode()
+files:
+- '**/*.ts'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 只抓 `await <expr>.decode()` 这一可疑等待图片加载的写法；正确写法从不 await decode()，故修复后 0 命中。
+id: r-electron-gd7202c
+severity: warning

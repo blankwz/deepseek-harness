@@ -1,0 +1,20 @@
+language: typescript
+files:
+- '**/*.ts'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+message: setStaging 之后立刻读 stagingRef.current：state 更新要等渲染后的 useEffect 才同步到 ref，此刻读到的是旧值，导致
+  refine 输入被算成旧内容（且未清空旧 refinedText、未 abort 旧请求）。应当用单一来源更新（在 setState 的 updater 里同时写
+  ref，如 updateStaging），派生值在同一次计算中算出，并在重置异步流时先 abort 在途请求。
+rule:
+  pattern: const $V = stagingRef.current?.rawText ?? $D
+note: 用『const … = stagingRef.current?.rawText ?? …』这一旧值回退读取作为错误签名：它只出现在修复前的实现里；修复后改用
+  updateStaging/replaceStaging 统一更新，且派生值由纯函数 appendFinalVoiceText 计算，不再有这种 ref 回退读取，因此整份修复后文件
+  0 命中。
+id: r-react-g33554a
+severity: warning

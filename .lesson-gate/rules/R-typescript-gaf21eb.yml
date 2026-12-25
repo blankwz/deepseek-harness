@@ -1,0 +1,24 @@
+language: javascript
+message: 协议版本号被硬编码成魔法数字（minProtocol/maxProtocol 直接写数字，甚至用 minProtocol:1/maxProtocol:1
+  这类与实现无关的宽区间）。每处硬编码都是独立的漂移点，升级时需要人肉逐个改。请在唯一处定义常量（如 OPENCLAW_GATEWAY_PROTOCOL_VERSION
+  或 PROTOCOL_VERSION），minProtocol/maxProtocol 及测试断言统一引用该常量，不要用宽区间掩盖'版本必须与实现对齐'的约束。
+rule:
+  any:
+  - kind: pair
+    all:
+    - has:
+        field: key
+        kind: property_identifier
+        regex: ^(min|max)Protocol$
+    - has:
+        field: value
+        kind: number
+files:
+- '**/*.js'
+- '**/*.mjs'
+- '**/*.ts'
+note: 只命中 minProtocol/maxProtocol 的数字字面量（pair 的 value 是 number 节点）；修复后这些位置全部改为引用 PROTOCOL_VERSION
+  标识符，kind 为 identifier 而非 number，因此整份修复后文件 0 命中。单一定义处的 const PROTOCOL_VERSION = 4
+  本身就是'单一事实来源'，属于合法写法，故意不命中。规则刻意收窄：只抓 connect params 中的协议区间字面量，不会在其他仓库的无关数字上乱报。
+id: r-typescript-gaf21eb
+severity: warning

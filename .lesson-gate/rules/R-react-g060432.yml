@@ -1,0 +1,11 @@
+language: javascript
+message: 虚拟列表使用了与任何 prop 无关的硬编码像素常量 OVER 来估算 overscan 的条数，把'像素'和'条数'两种单位在同一表达式混算，且边界下限写死
+  0，导致 startIndex 与真实渲染区间错位、滚动抖动。应把 overscan 统一为像素语义（如 Math.ceil(overscan / itemMinHeight)
+  * 2），并将索引下限提取为具名常量（如 MIN_START_INDEX）与 maxIndex 的定义对齐。
+rule:
+  pattern: Math.ceil(OVER / $A)
+note: 只命中硬编码常量 OVER 参与 Math.ceil 条数换算的写法（修复前第 43、73 行）；修复后已改用 prop `overscan`，且不存在
+  OVER 标识符，因此 0 命中。刻意不匹配 `Math.max(..., 0)` 等下限写法，避免误伤修复后仍合法保留的 `Math.max(normalizedStartIndex
+  - 1, 0)`。
+id: r-react-g060432
+severity: warning

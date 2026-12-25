@@ -1,0 +1,18 @@
+language: typescript
+message: 不要用 as 断言绕开回调签名不匹配：as 只是编译期说谎，不改变运行时值，一旦事件总线回调签名变化，类型层面不会再报警。应对齐真实签名：让 ExposeEvent
+  的类型与 bus 回调一致，或用泛型/类型守卫显式收窄后再调用。
+rule:
+  pattern: ($F as ExposeEvent['pageFullscreen'])($$$ARGS)
+files:
+- '**/*.ts'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 规则刻意收窄到 'as ExposeEvent[pageFullscreen]' 后立即调用这一模式，只命中本次经验里的错误写法；修复后文件中不含此模式，0
+  命中。
+id: r-react-g2ba78e
+severity: warning

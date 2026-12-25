@@ -1,0 +1,15 @@
+language: typescript
+message: 探测 React 内部 fiber 属性时只硬编码了单一版本的命名 /^__reactFiber\$.+$/。React 不同版本的私有属性名会变化（如旧版的
+  __reactInternalInstance$），这种单一正则在旧环境会静默探测失败。应枚举所有已知变体（如 /^__(reactFiber|reactInternalInstance)\$/），并最好封装为按版本适配的
+  adapter，在探测不到时显式告警而非静默跳过。
+rule:
+  pattern: (name) => /^__reactFiber\$.+$/.test(name)
+files:
+- '**/*.ts'
+- '**/*.tsx'
+- '**/*.js'
+- '**/*.jsx'
+note: 规则刻意匹配整个单表达式箭头函数，因此只命中把 find 回调写成单一 __reactFiber$ 正则调用的写法；修复后代码的回调体是两个正则调用的
+  || 二元表达式，不会被命中。
+id: r-react-g0b366e
+severity: warning

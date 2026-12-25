@@ -1,0 +1,28 @@
+language: typescript
+message: Reorder step blindly uses plan.header as the target column name, assuming
+  the previous add-column step produced a fresh (non-existing) column — a hidden dependency
+  on initialization/insert side-effects. If a translation column already exists (fresh
+  process / existing workbook), the reorder targets the wrong header. Compute the
+  actual column via existingTranslationHeader(withColumn, plan) (idempotent lookup,
+  like _ensure_loaded) instead of trusting plan.header.
+rule:
+  pattern: 'applySpreadsheetEdit($SNAP, { kind: "reorder-column", column: $COL, $$$REST
+    })'
+files:
+- '**/*.ts'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 'Narrow signal: in the fixed code the reorder call passes column: existingTranslationHeader(withColumn,
+  plan) instead of plan.header, so the pattern matches only the buggy two-phase assumption
+  (blindly consuming the mutated dict/column state without an idempotent existence
+  check).'
+id: r-python-ge0120c
+severity: warning
+constraints:
+  COL:
+    pattern: plan.header

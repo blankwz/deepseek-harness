@@ -1,0 +1,20 @@
+language: javascript
+message: minified/vendored 打包产物里烧进了临时调试配置（cloudtest/test 环境域名）。这类 bundle 绕过了 lint
+  和人审，任何硬编码都会被原样发布。正确做法：源码目录只放可审查源文件，bundle 由 CI 从版本锁定的源生成且不进 git（.gitignore 掉 dist/**），环境配置走
+  process.env 注入。请删除该产物并用 CI 重新构建。
+rule:
+  kind: string
+  regex: (?i)(cloudtest|testv2|staging|\.test\.)
+files:
+- '**/src/assets/**/*.min.*'
+- '**/src/assets/**/*.bundle.*'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 经验核心是“构建产物混入源码目录”：用 files glob 把检查范围锁定到 src 下的 minified 产物；命中条件选 before 中存在、after
+  中不存在的调试域名（cloudtestv2.960960.xyz），保证修复后文件 0 命中。不检查代码结构本身（bundle 压缩后 AST 难以稳定匹配），而是把整个产物目录视为禁止提交的边界。
+id: r-electron-g96bae1
+severity: warning

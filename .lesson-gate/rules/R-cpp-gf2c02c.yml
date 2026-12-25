@@ -1,0 +1,24 @@
+language: cpp
+message: 不要对编译期常量（由字面量 RGB(...) 初始化的 const COLORREF）调用 GetGValue：该宏内含 (WORD) 窄化 cast，MSVC
+  常量折叠后触发 C4310，在 /WX 下升级为错误。请改用位运算手工取分量：const int g = (color >> 8) & 0xFF;（GetRValue
+  是宽化 int、GetBValue 无 cast，三个同族宏语义并不一致，切勿凭直觉套用）。
+rule:
+  pattern: GetGValue($X)
+files:
+- '**/*.cpp'
+- '**/*.cc'
+- '**/*.h'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 规则刻意收窄：只命中把已知 const COLORREF 变量 amber 传入 GetGValue 的调用。修复后代码里保留的 GetGValue(c_bg_)（运行时变量，宏的合法用法）不会被命中，整份修复后文件
+  0 报警。若项目引入其他 const COLORREF 常量并传入 GetGValue，可仿照 constraints.regex 追加变量名，或改用'实参曾被
+  const COLORREF $X = RGB($$$) 声明'的结构匹配扩展。
+id: r-cpp-gf2c02c
+severity: warning
+constraints:
+  X:
+    regex: ^amber$

@@ -1,0 +1,31 @@
+language: typescript
+message: 链接点击拦截条件手工枚举了 ctrl/meta/shift 修饰键，遗漏了 altKey：按住 Alt（或 Option）点击时本应由浏览器新开窗口，却被这段代码劫持为内部导航。修饰键是正交的浏览器语义约定，'枚举排除型'布尔条件必须覆盖完备集合
+  {ctrlKey, metaKey, shiftKey, altKey}。请把放行条件收敛为单一谓词函数（如 !MODIFIER_KEYS.some(k =>
+  e[k])），并为每个修饰键补一条'不拦截'的测试，新增键位时先加测试。
+rule:
+  all:
+  - pattern: if (!($$$COND)) { $$$BODY }
+  - has:
+      pattern: e.shiftKey
+      stopBy: end
+  - has:
+      pattern: e.ctrlKey
+      stopBy: end
+  - has:
+      pattern: e.metaKey
+      stopBy: end
+  - not:
+      has:
+        pattern: e.altKey
+        stopBy: end
+files:
+- '**/stateDirectives.ts'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 规则要求条件中已枚举 ctrl/meta/shift 但整体不含 altKey，因此修复后补上 e.altKey 的代码不会被命中。
+id: r-react-g365dbb
+severity: warning

@@ -1,0 +1,33 @@
+language: cpp
+message: 异步回调绑定到了可能悬空的上下文：把指向本地/引用对象的裸指针（如 &receiver 或 context->Value()）作为回调 context
+  传给底层异步操作。回调的生命周期由异步操作决定，一旦对象先被销毁，回调触发时访问的就是悬空指针。应改用 shared_from_this/weak_ptr 或生命周期托管的
+  context，并用 token 绑定请求，过期回调直接丢弃。
+rule:
+  any:
+  - pattern: $CALL($C->Value(), $$$ARGS)
+  - all:
+    - kind: call_expression
+    - has:
+        field: function
+        regex: New$
+    - has:
+        field: arguments
+        has:
+          pattern: '&$CTX'
+files:
+- '**/*.cpp'
+- '**/*.cc'
+- '**/*.cxx'
+- '**/*.h'
+- '**/*.hpp'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 规则只抓两类特征写法：(1) 用 $X->Value() 的返回值作为回调 context 的多参调用（对应修复前第 43 行 callback.Call(context->Value(),
+  args)）；(2) 向 ::New 注册回调时传 & 局部变量地址作为 context 指针（对应修复前第 14 行 tsfn_t::New(..., &receiver)）。修复后版本回调只传
+  args、New 不再传 context 指针，因此 0 命中。
+id: r-cpp-ge6e00e
+severity: warning

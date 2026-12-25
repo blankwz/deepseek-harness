@@ -1,0 +1,25 @@
+language: typescript
+message: 裸引用 `process`（如 `process.env.NODE_ENV`）把打包器（webpack/rollup define）保证存在的环境全局当成语言级全局使用：本地构建与测试中替换成功全部通过，但被下游以不替换
+  `process` 的方式加载（如浏览器直接引入）时，运行时求值会因 `process` 未定义抛 ReferenceError。请先做运行时存在性守卫 `typeof
+  process !== 'undefined'`，并将判断提取为单点常量（如 `const ENABLE_DEBUG = typeof process !==
+  'undefined' && process.env.NODE_ENV !== 'production'`），同一判断只写一处。
+rule:
+  pattern: process.env.NODE_ENV
+  not:
+    inside:
+      stopBy: end
+      pattern: typeof $G !== 'undefined' && $$$
+constraints:
+  G:
+    regex: ^process$
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 只命中未经 `typeof process !== 'undefined'` 守卫的 `process.env.NODE_ENV` 访问；修复后的正确写法因为整条表达式被
+  `typeof process !== 'undefined' && ...` 包裹，不会被命中。该规则也可推广到 window/document/Bun/Deno
+  等其他 host 全局（替换 G 的约束与 pattern 即可）。
+id: r-typescript-g5dfb65
+severity: warning

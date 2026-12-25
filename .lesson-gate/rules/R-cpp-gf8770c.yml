@@ -1,0 +1,14 @@
+language: c
+message: 条件编译的降级分支里手工重复了屏障逻辑：if (order != mo_Relaxed) osal_compiler_barrier() 与 osal_memory_fence
+  宏内部的屏障重复、且顺序不一致，非默认构建配置（如无 C11 atomics）下没人编译，断裂会静默积累。应只依赖 osal_memory_fence 这个单一事实来源：在访问的正确一侧调用
+  osal_memory_fence(order, true/false)，由宏内部统一决定屏障与生产者/消费者 fence，不要在调用点再手拼 osal_compiler_barrier()。
+rule:
+  pattern: if ($COND) osal_compiler_barrier();
+note: pattern 精确匹配『if (order != mo_Relaxed) osal_compiler_barrier();』这一手写屏障组合；修复后的代码统一通过
+  osal_memory_fence(order, ...) 宏施加屏障，不再有这种 if+barrier 组合，因此修复后 0 命中。宏定义内部的裸 osal_compiler_barrier();
+  不会被命中。
+files:
+- '**/*.c'
+- '**/*.h'
+id: r-cpp-gf8770c
+severity: warning

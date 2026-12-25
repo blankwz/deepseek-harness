@@ -1,0 +1,26 @@
+language: typescript
+message: DOM 位置换算不能把『元素节点』等价于『token 包装节点』：内容可编辑区会自发插入 <br> 等无子节点的叶子元素，child.firstChild
+  可能为 null；且 node 就在 root 层时 fallback 取不到 nextSibling 会静默滚动错位。分支条件应校验结构契约（如 child.firstChild
+  存在），fallback 在 node === root 时用 root.childNodes[offset] 找后续节点。
+rule:
+  any:
+  - all:
+    - pattern: if ($CHILD && $CHILD.nodeType === Node.ELEMENT_NODE) { $$$ }
+    - not:
+        has:
+          pattern: $CHILD.firstChild
+          stopBy: end
+  - pattern: 'let $NEXT = node === root ? null : node.nextSibling'
+files:
+- '**/*.ts'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: '第二条精确匹配 `node === root ? null : node.nextSibling`，修复后的写法（node === root 时取 root.childNodes[range.endOffset]）不会命中；第一条要求
+  if 分支内不存在对 `$CHILD.firstChild` 的访问，从而跳过已校验结构契约的正确写法。'
+id: r-react-g041a9b
+severity: warning

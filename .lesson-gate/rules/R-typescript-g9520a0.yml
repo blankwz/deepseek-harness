@@ -1,0 +1,16 @@
+language: javascript
+message: GDAPI.extTools.loadExtension 触达了库内部命名空间 extTools，重构后该入口已移除/更名，模板不会随主库测试被守护而静默腐化。请改用公开入口
+  GDAPI.loadExtension(...)。
+rule:
+  pattern: GDAPI.extTools.$$$ARGS
+files:
+- '**/templates/**'
+- '**/Mod Templates/**'
+- '**/examples/**'
+note: 刻意只匹配 GDAPI.extTools.loadExtension 这一内部入口调用；修复后的 GDAPI.loadExtension(...) 是成员在根对象上的调用，不会命中。限定在模板/示例目录，避免在主库或其他仓库的合法
+  extTools 使用处误报。
+id: r-typescript-g9520a0
+severity: warning
+constraints:
+  ARGS:
+    regex: ^loadExtension$

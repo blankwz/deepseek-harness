@@ -1,0 +1,28 @@
+language: javascript
+message: 不要用 latin1 把字节伪装成字符来模拟 Go 的 UTF-8 字节串：这会把编码约定锁死在 latin1 透传管道上，任何按 UTF-8 语义解码的新管道（如浏览器
+  TextDecoder）都会把数据二次解码成乱码。应统一以 Unicode 字符为语义单位（如 '\u2500' 表示 U+2500），I/O 使用 'utf8'，字节转换只出现在显式边界（new
+  TextEncoder().encode(s) 等）。
+rule:
+  all:
+  - any:
+    - pattern: fs.readFileSync($PATH, 'latin1')
+    - pattern: fs.readFileSync($PATH, "latin1")
+    - pattern: fs.writeFileSync($PATH, $DATA, 'latin1')
+    - pattern: fs.writeFileSync($PATH, $DATA, "latin1")
+    - pattern: fs.appendFileSync($PATH, $DATA, 'latin1')
+    - pattern: fs.appendFileSync($PATH, $DATA, "latin1")
+files:
+- '**/*.js'
+- '**/*.ts'
+- '**/*.mjs'
+- '**/*.cjs'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 只命中 fs 同步 I/O API 显式传 'latin1' 编码的调用，即「字节当字符」的透传写法；修复后代码全部使用 'utf8' 或省略编码，0
+  命中。
+id: r-go-g3b5029
+severity: warning

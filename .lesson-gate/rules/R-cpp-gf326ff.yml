@@ -1,0 +1,20 @@
+language: cpp
+message: 在序列化/规范化路径里对按值拷贝的 QColor 调用 setAlpha(255) 这类'规范化'副作用，会把输入端的透明度信息不可逆地丢弃——这是'为满足输出约束而破坏输入数据'的反模式。正确做法：参数改用
+  const QColor &，保持输入不可变；把'忽略 alpha'的等价性收敛到比较/存储的局部点（如比较 rgba()、存 key），绝不 mutate 数据本身。同时测试应按完整信息比较（x.color().rgba()
+  == 期望.rgba()），避免断言粒度低于被丢弃的字段而本地全绿。
+rule:
+  any:
+  - pattern: int main(int argc, char *argv[]) { QGuiApplication app(argc, argv); $$$
+      }
+  - pattern: auto $NAME = [&](QColor $C) { $$$ };
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: '第一条分支锚定本仓库的具体错误位置（main 里 QGuiApplication 前缺少平台音频后端保护块前的形态，修复后 main 体内先出现 #ifdef
+  块，不再命中）；第二条分支抓通用形态：lambda 按值接收 QColor（隐式拷贝），对拷贝做 setAlpha 等破坏性归一化。修复后写法用 const QColor
+  &，不会被命中。'
+id: r-cpp-gf326ff
+severity: warning

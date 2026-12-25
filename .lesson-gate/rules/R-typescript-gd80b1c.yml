@@ -1,0 +1,22 @@
+language: javascript
+message: 'Windows 下 execFile(''vercel'', ...) 会 ENOENT：npm 全局命令是 .cmd/.bat shim，execFile
+  不经 shell、不应用 PATHEXT，Node 20 起 spawn .cmd 还强制要求 shell: true（但 shell 会破坏含空格/查询串的参数）。请改为解析包的
+  JS 入口（如 node_modules/vercel/dist/index.js）后用 process.execPath 直接执行并逐字传参，找不到再回落原命令；或改用
+  execa / cross-spawn 这类跨平台 spawn 库处理 shim 解析。'
+rule:
+  pattern: exec('vercel', $$$ARGS)
+files:
+- '**/*.mjs'
+- '**/*.js'
+- '**/*.cjs'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 仅精确匹配 exec('vercel', ...) 直接调用。修复后的 runVercel 包装（exec(VERCEL.file, [...])）首参不是字符串字面量
+  'vercel'，不会被命中；execa 等库的调用也不匹配。如需覆盖其他 npm 全局 CLI，可把字面量换成 $CMD 并加 constraints 限制为已知
+  shim 类命令。
+id: r-typescript-gd80b1c
+severity: warning

@@ -1,0 +1,21 @@
+language: c
+message: 手动内联的 order 判空屏障（if (order != mo_Relaxed) osal_compiler_barrier();）只存在于未被默认
+  CI 编译的配置分支（如 !MDBX_HAVE_C11ATOMICS），一旦重命名或改变 osal_memory_fence 签名，这些分支会静默失编译。正确做法是像修复后那样把屏障收敛进
+  osal_memory_fence 宏/函数这一唯一入口，并为每个支持组合提供 EXCLUDE_FROM_ALL 的 compile-only 目标，由专用 CI
+  编译单元持续防护。
+rule:
+  pattern: if ($ORDER != mo_Relaxed) osal_compiler_barrier();
+files:
+- '**/*.c'
+- '**/*.h'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 匹配『非 Relaxed 时手动调用编译器屏障』这一错误模式；该写法在修复后已完全移除（屏障逻辑收敛到 osal_memory_fence 内，且改用
+  osal_fence_producer/consumer），因此对修复后文件 0 命中。刻意只匹配这一结构，避免命中修复后文件中合法出现的 osal_compiler_barrier
+  定义或宏内的调用。
+id: r-cpp-g400e5a
+severity: warning

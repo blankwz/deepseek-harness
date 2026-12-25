@@ -1,0 +1,21 @@
+language: cpp
+message: 'Avoid narrowing std::filesystem::path via .string(): on Windows it converts
+  through the active ANSI code page, which is lossy for non-ASCII paths and may throw.
+  Keep the value as std::filesystem::path until the OS call, or append with operator+=
+  (p += suffix) instead of rebuilding from .string() + ... . If you need human-readable
+  text, use a non-throwing UTF-8 accessor (u8string() converted explicitly).'
+rule:
+  pattern: $P.string()
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: Matches any member call to .string(), which in practice is only meaningful on
+  std::filesystem::path (other types use .str()/.substr()). The narrow .string() access
+  is the encoding-boundary error; path concatenation like path.string() + ".wal" is
+  covered since the .string() call itself is matched. The fixed file contains no .string()
+  calls, so it yields 0 hits.
+severity: warning
+id: r-cpp-g11a83f

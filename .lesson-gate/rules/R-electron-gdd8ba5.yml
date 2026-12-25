@@ -1,0 +1,22 @@
+language: typescript
+message: 通过删除 Edit 菜单来‘释放’⌘C/⌘V 等快捷键是错误的：macOS 的原生文本编辑行为取决于应用菜单中对编辑项的声明，移除菜单不会释放按键，而是切断了操作本身，导致
+  input/textarea 内 ⌘C/⌘V/⌘A/⌘Z 全部失效。正确做法是保留 Edit 菜单但让点击动作具备上下文感知——不用普通 role（它会在按键到达页面前吞掉按键），而是自定义
+  click 处理器探测焦点元素，把按键显式路由到原生编辑操作或应用自身的命令。
+rule:
+  pattern: Menu.setApplicationMenu(Menu.buildFromTemplate($$$T))
+  not:
+    has:
+      pattern: '{ label: ''Edit'', submenu: $$$ }'
+      stopBy: end
+files:
+- '**/*.ts'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 命中在 macOS 上调用 Menu.setApplicationMenu 但模板里没有任何 label 为 'Edit' 的子菜单的写法（即用删除菜单的方式解决快捷键冲突）。修复后的代码在
+  buildFromTemplate 中声明了 Edit 子菜单并通过自定义 click 回调（runMacEditCommand）做上下文感知分发，因此不命中。
+id: r-electron-gdd8ba5
+severity: warning

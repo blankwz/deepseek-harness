@@ -1,0 +1,25 @@
+language: typescript
+message: 'This connection wires itself to a hardcoded `Link` target with no resolution
+  and no provenance: whatever copy sits behind that binding gets used, and a PASS-looking
+  result can''t be distinguished from a stale one. Resolve the target explicitly (override
+  -> canonical -> fallback, keeping a not-found branch) and report which root/revision
+  was actually used alongside the result. This file''s fix replaces the fixed `new
+  Link(...)` wiring with `new Attempts(...)`, which follows the resolved target.'
+rule:
+  pattern: const $L = self.open(async () => new Link({ $$$ }), $$$)
+files:
+- '**/*.ts'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: Narrowly targets the pre-fix wiring `const link = self.open(async () => new
+  Link({...}), (opened) => opened.close())` in apps/p4/plugins/mcp/connection.ts.
+  The post-fix file wires `new Attempts(...)` instead and never constructs `new Link(...)`
+  in this pattern, so it yields 0 hits; the pattern also won't fire in other repos
+  unless they contain this exact self.open + new Link idiom.
+id: r-python-g8de243
+severity: warning

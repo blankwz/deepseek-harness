@@ -1,0 +1,19 @@
+language: typescript
+message: 在 effect 的更新重建路径上直接 setMq(getMatchMedia()) 会丢弃旧对象且无人 dispose，造成外部资源泄漏。事件解绑不等于资源释放；应把新建对象存入局部变量，并在同一
+  effect 返回 cleanup 调用 dispose：const newMq = getMatchMedia(); setMq(newMq); return
+  () => newMq?.dispose();
+rule:
+  pattern: setMq(getMatchMedia())
+files:
+- '**/*.ts'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 规则刻意收窄到本 bug 的确切写法：在重建路径上以带资源创建的调用作为 setState 实参且无局部变量承接、无 cleanup 配对。修复后的写法先赋值给局部变量
+  newMq 再 setMq，并返回调用 dispose 的清理函数，因此不会被命中。若其他代码存在同样的 setMq(getMatchMedia()) 泄漏写法，本规则同样适用。
+id: r-react-g0f101e
+severity: warning

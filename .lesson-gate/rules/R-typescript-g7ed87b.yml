@@ -1,0 +1,21 @@
+language: typescript
+message: String.prototype.replace 传入字符串时只替换第一次出现，全局转义会漏掉后续匹配（静默不报错）。对可能多处出现的字符做转义/清洗时，请用
+  replaceAll（需 target/lib 支持）或带 g 标志的正则：path.replace(/\|/g, "\\|")。
+rule:
+  pattern: $OBJ.replace($PAT, $REP)
+files:
+- '**/*.ts'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 只命中 replace 的第一参数为字符串 "|" 的单次替换写法；修复后的 replaceAll 或带 g 标志的正则（/\|/g）均不匹配， getFileTitle(...).replace(".md",
+  "") 因参数不是 "|" 也不会命中。
+id: r-typescript-g7ed87b
+severity: warning
+constraints:
+  PAT:
+    regex: ^"\|"$

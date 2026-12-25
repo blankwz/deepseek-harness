@@ -1,0 +1,37 @@
+language: javascript
+message: 'Fallback/legacy read paths bypass the shared authorization/computation path:
+  this price (totalJPY) is recomputed inline as raw literals here instead of delegating
+  to the one shared builder (e.g. quote()/apply_filter_tags(...)) used by the primary
+  path. When the primary path''s filters or pricing change, this hand-copied variant
+  quietly keeps the old WHERE/pricing set and becomes an authorization/consistency
+  bypass that tests never notice. Route every variant (preview, execute, fallback,
+  legacy read) through the same shared helper and stamp authorization tags explicitly
+  there.'
+rule:
+  pattern: const $X = $A + $B + $C
+files:
+- '**/*.mjs'
+- '**/*.js'
+- '**/*.ts'
+- '**/*.jsx'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 'Hits the pre-fix eval/journeys/outcome.mjs lines 41 and 53 (`const totalJPY
+  = 16000 + 1600 + feeJPY`) where preview and execute each hand-write the same pricing
+  expression instead of sharing one builder; the post-fix file computes it once inside
+  the shared quote() via identifiers (`baseJPY + taxJPY + feeJPY`), which fails the
+  numeric-literal constraints and thus yields 0 matches. Requiring numeric literals
+  keeps the rule narrow: it flags only copy-pasted constant-computation fallback paths,
+  not shared helpers.'
+id: r-python-ga51161
+severity: warning
+constraints:
+  A:
+    regex: ^\d+$
+  B:
+    regex: ^\d+$

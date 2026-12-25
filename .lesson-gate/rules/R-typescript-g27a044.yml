@@ -1,0 +1,18 @@
+language: typescript
+message: 用字符串字面量 'src/' 做路径替换在 Windows 上不生效：npm scripts / vite 构建产物路径在 Windows 下使用反斜杠分隔（src\xxx），replace('src/',
+  '') 匹配不到任何内容，导致输出目录结构错误（且通常静默失败）。应改用正则同时兼容两种分隔符：filePath.replace(/src\\|\//, '')，或直接用
+  path 处理。
+rule:
+  pattern: $F.replace('src/', '')
+files:
+- '**/vite.config.*'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 规则刻意收窄：仅命中 .replace('src/', '') 这种单字符串字面量参数的调用。修复后的写法第一个参数是正则字面量（/src\\|\//），不会命中；其他仓库中只有
+  vite 配置里的同款错误才会触发。
+id: r-typescript-g27a044
+severity: warning

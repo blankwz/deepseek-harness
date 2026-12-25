@@ -1,0 +1,25 @@
+language: typescript
+message: 消费端维护了一个正向白名单（SUPPORTED_RULES），用 `has()` 只透传自己认识的 key。当配置 schema 是 open-ended、允许第三方模块
+  augment 自定义 key 时，这种白名单会静默丢弃不认识的 key，且本地测试只覆盖内置 key，无法发现。请反转策略：枚举「内部专用、不能透传的 key」（如
+  SERVER_ONLY_RULES），其余可 JSON 序列化的 key 全部透传；不可序列化的值走显式降级（warn once + omit），而不是静默过滤。
+rule:
+  kind: call_expression
+  pattern: $SET.has($KEY)
+files:
+- '**/*.ts'
+- '**/*.tsx'
+- '**/*.mts'
+- '**/*.cts'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 匹配对名为 SUPPORTED_RULES 的集合调用 .has() 的正向白名单用法。修复后的代码改用 SERVER_ONLY_RULES（黑名单/排除式集合），名字不同、语义相反，因此
+  0 命中；该模式只针对本次 bug 的白名单消费点，不会在其他仓库乱报。
+id: r-typescript-gbd2615
+severity: warning
+constraints:
+  SET:
+    regex: ^SUPPORTED_RULES$

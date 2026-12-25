@@ -1,0 +1,23 @@
+language: typescript
+message: 文件路径由 filePathFromUrl(frame.url) 直接赋值后就被用于磁盘 IO，绕过了 validateOutputPath 安全守卫。frame.url
+  来自运行时外部数据（CDP 栈帧），属于信任边界，必须走守卫：改为 const filePath = validateOutputPath(filePathFromUrl(fileUrl))，或统一封装成单一入口
+  readFrameFile() 并配守卫测试。
+rule:
+  pattern: const $P = filePathFromUrl($U)
+files:
+- '**/*.ts'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+severity: error
+note: 故意只匹配『filePathFromUrl 的返回值未经 validateOutputPath 包裹就赋值给路径变量』这一种形态：修复后的写法是 const
+  filePath = validateOutputPath(filePathFromUrl(fileUrl))，赋值右侧被守卫调用包裹，不会命中本 pattern；修复后
+  resolveStack 内只剩 readFrameFile(frame.url) 调用，同样不命中。约束 $P 限定为 filePath/path/file
+  进一步收窄，避免在其它仓库误报无关的 filePathFromUrl 用法。
+id: r-electron-g29680b
+constraints:
+  P:
+    regex: ^(filePath|path|file)$

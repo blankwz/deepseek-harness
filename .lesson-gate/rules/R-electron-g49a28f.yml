@@ -1,0 +1,21 @@
+language: typescript
+message: 在目标对象上调用 .off()：off 只是标准 EventEmitter（Node.js v10+）提供的 removeListener 别名，Electron
+  ipcRenderer 或自定义封装对象上通常并不存在该方法，调用会被忽略或抛错，导致事件监听器泄漏。请改用通用契约方法 removeListener（一次性场景可直接用
+  once）。
+rule:
+  pattern: $OBJ.off($ARG)
+  inside:
+    pattern: $OBJ.on($EV, ($$$PARAMS) => { $$$BODY })
+    stopBy: end
+files:
+- '**/*.ts'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 刻意收窄为「.on(...) 注册的回调内部对同一调用形式 .off(单参数)」这一典型泄漏写法；removeListener/once 等正确写法不会被命中。
+id: r-electron-g49a28f
+severity: warning

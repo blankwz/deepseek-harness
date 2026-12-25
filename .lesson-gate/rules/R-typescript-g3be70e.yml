@@ -1,0 +1,18 @@
+language: typescript
+message: '版本号被硬编码为独立字符串常量，与 package.json 脱节，每次发版都要人工同步，是典型的漂移点。请改为单一来源：`import pkg
+  from ''../package.json'' with { type: ''json'' }` 后 `export const PLUGIN_VERSION
+  = pkg.version`，或在 CI 中加入 parity 校验（副本 === package.json 的 version）。'
+rule:
+  pattern: export const PLUGIN_VERSION = $V
+files:
+- '**/version.ts'
+- '**/src/version.ts'
+note: 规则刻意收窄：只命中已知的硬编码 PLUGIN_VERSION 字符串字面量（匹配结构 export const PLUGIN_VERSION = '<semver
+  字符串>'）。修复后版本改为运行时读取 pkg.version（非字符串字面量），天然不命中；同时可对已知失步的旧值（如 '0.2.21'）做精确拦截。若想覆盖任意手写
+  semver 字面量，可把 constraints 的 regex 放宽为 "^['\"]\\d+\\.\\d+\\.\\d+['\"]$"，但需注意它也会命中
+  CI 校验中刻意写死的对照值。
+id: r-typescript-g3be70e
+severity: warning
+constraints:
+  V:
+    regex: ^['"]0\.2\.21['"]$

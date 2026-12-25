@@ -1,0 +1,19 @@
+language: bash
+message: 打包脚本里用裸文件名引用 dylib/exe/dll（如 mkbundle --library libxammac.dylib / SparkleShare.exe）。这类平台相关的链接/打包路径只有
+  macOS 环境才真正解析，本地或单平台 CI 绿了不代表其他 target triple 链接成功，缺符号、库名大小写差异直到发布打包才暴露。改成基于变量解析出的绝对路径引用（如
+  ${assemblyPath}/SparkleShare.exe），并在每个发布目标平台的 CI job 里至少跑 build + pack（哪怕不跑测试）。
+rule:
+  kind: word
+  regex: ^[A-Za-z0-9_.-]+\.(dylib|exe|dll)$
+  inside:
+    kind: command
+files:
+- '**/*.sh'
+ignores:
+- '**/*_test.*'
+- '**/tests/**'
+- '**/*.test.*'
+note: 裸 dylib/exe/dll 文件名出现在 shell 命令参数里，通常意味着依赖当前目录/硬编码布局，正是未经目标平台 CI 验证的链接期隐患；修复后版本已改为
+  ${assemblyPath}/... 形式的 word（含变量展开，不再是纯字面量 word），不会被命中。
+id: r-cpp-gcc97ea
+severity: warning

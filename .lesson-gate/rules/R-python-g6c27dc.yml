@@ -1,0 +1,16 @@
+language: swift
+message: State flip via `x.toggle()` inside `withAnimation` hides where the new value
+  comes from — the UI is rendered from an implicitly-mutated flag instead of a single
+  derived source of truth (same failure mode as reading a shared fixture constant
+  instead of deriving display state from runtime data). Assign an explicit value from
+  the one place that owns the transition, e.g. `withAnimation(.snappy) { controlsExpanded
+  = false }`, so post-run/post-action evidence can be reflected deterministically.
+rule:
+  pattern: withAnimation($$$ARGS) { $STATE.toggle() }
+note: Targets the anti-pattern of mutating display state in place (toggle) rather
+  than deriving/assigning it from a single source of truth. The fix (`controlsExpanded
+  = false` / `= true` inside withAnimation) no longer matches; other toggle() calls
+  outside withAnimation closures (e.g. keyboardVisible.toggle() in a button action)
+  are intentionally out of scope to keep the rule narrow.
+id: r-python-g6c27dc
+severity: warning

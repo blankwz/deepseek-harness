@@ -1,0 +1,19 @@
+language: typescript
+message: session.fromPartition 的分区名没有以 'persist:' 前缀开头（如 'electron-authenticated-'
+  + randomUUID()），Electron 只会把它当作临时分区，数据不落盘，重启即丢失。持久化身份需要一个稳定的 key（配置为 string 而非 boolean
+  开关），分区名应为 `persist:前缀-${key}`；无 key 时再退化为一次性随机分区。
+rule:
+  pattern: session.fromPartition($STR + randomUUID())
+files:
+- '**/*.ts'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: '刻意收窄为『字符串字面量 + randomUUID() 直接拼接且非 persist: 前缀』这一形态：修复后代码把前缀提取为常量并通过三元表达式区分
+  ephemeral/persist 分支，不会命中本 pattern；也不命中正确写法里的 `persist:...` 分区名。'
+id: r-electron-g63e257
+severity: warning

@@ -1,0 +1,28 @@
+language: c
+message: 非默认编译路径（如 !MDBX_HAVE_C11ATOMICS、!MDBX_64BIT_ATOMIC 等变体分支）里的屏障/fence 逻辑与被构建的主路径不同步：手写的
+  `if (order != mo_Relaxed) osal_compiler_barrier();` 是旧的弱内存模型降级写法，API/语义重命名后这些未被默认构建与
+  CI 矩阵覆盖的条件编译分支悄然失修。应改为统一的 fence 语义（如 `(order) > mo_Relaxed` 时调用 osal_fence_producer()/osal_fence_consumer()），并为每个公开构建开关加
+  build-only 编译 cell 加入 CI 矩阵，重命名时 grep 全部条件分支而非仅默认路径。
+rule:
+  any:
+  - pattern: "if ($COND)\n  osal_compiler_barrier();"
+  - pattern: "if ($COND)\n{\n  osal_compiler_barrier();\n}"
+  - pattern: "if ($COND)\n  osal_memory_barrier();"
+constraints:
+  COND:
+    regex: order\s*!=\s*mo_Relaxed
+files:
+- '**/*.c'
+- '**/*.h'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 命中旧式的 `if (order != mo_Relaxed) osal_compiler_barrier()/osal_memory_barrier();`
+  条件屏障降级写法。修复后代码把该写法统一为 `(order) > mo_Relaxed` 的 fence producer/consumer 分发，条件文本不再含
+  `order != mo_Relaxed`，因此 0 命中；而修复后仍存在的无守卫裸调用 `osal_compiler_barrier();`（在 fence
+  宏内部等处）因不满足 if_statement 结构与 COND 约束同样不会误报。
+id: r-cpp-ge29410
+severity: warning

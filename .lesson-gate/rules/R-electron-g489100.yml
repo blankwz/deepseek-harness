@@ -1,0 +1,35 @@
+language: typescript
+message: 手写 Electron 应用菜单时遗漏了标准 role：编辑菜单缺少 selectAll / 窗口菜单缺少 togglefullscreen。role
+  是纯声明式字符串，类型系统不校验完整性，缺项编译期和运行期都不报错。请以 Electron 标准 role 全集（macOS HIG）为基准清单逐项核对，缺失的角色要么补上、要么在注释中显式写明排除理由。
+rule:
+  any:
+  - all:
+    - pattern: '{ role: "paste" }'
+    - not:
+        inside:
+          stopBy: end
+          has:
+            stopBy: end
+            pattern: '{ role: "selectAll" }'
+  - all:
+    - pattern: '{ role: "unhide" }'
+    - not:
+        inside:
+          stopBy: end
+          has:
+            stopBy: end
+            pattern: '{ role: "togglefullscreen" }'
+files:
+- '**/main/**'
+- '**/menu/**'
+- '**/window*'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 通过『存在 paste 但其所在祖先节点整体不含 selectAll』（以及 unhide/togglefullscreen 对应组合）来检测基准角色清单缺项；修复后文件中补齐
+  selectAll/togglefullscreen 后不再命中。
+id: r-electron-g489100
+severity: warning

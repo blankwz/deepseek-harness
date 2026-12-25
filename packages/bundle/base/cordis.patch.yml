@@ -139,6 +139,11 @@
     - id: llm-pi-ai
       name: '@deepseek-ai/dsh-llm-pi-ai'
 
+    # Local Magpie AI gateway adapter: discovers live models from http://127.0.0.1:3425/v1
+    # (or MAGPIE_BASE_URL / settings) without manual route or model-list setup.
+    - id: llm-magpie
+      name: '@deepseek-ai/dsh-llm-magpie'
+
     - id: session-persistence-jsonl
       name: '@deepseek-ai/dsh-session-persistence-jsonl'
       config:

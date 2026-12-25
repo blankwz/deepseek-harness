@@ -1,0 +1,23 @@
+language: typescript
+message: 校验/规范化发生在别处（如对 effectiveSessionKey 调用 .trim()），但回退分支直接 `return route.sessionKey`
+  返回未 trim 的原始值，规范化结果没有回写，带空白的 sessionKey 会污染下游路由存储。应在赋值/返回点一次性取干净值：`const key = route.sessionKey?.trim()`，之后全链路只用干净值，不要在某个分支
+  trim、另一个分支用 raw。
+rule:
+  kind: return_statement
+  pattern: return $ROUTE.$FIELD
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 只命中『直接返回 route.sessionKey 原始值』这一收窄写法：修复前 resolveQQBotRouteSessionKey / resolveQQBotEffectiveSessionKey
+  中的回退分支各命中一次（该函数在修复后已被整体删除）；修复后代码中 route.sessionKey 仅出现在对象字面量、三元回退等非 return 位置，0
+  命中。
+id: r-typescript-gb40e0e
+severity: warning
+constraints:
+  ROUTE:
+    regex: ^route$
+  FIELD:
+    regex: ^sessionKey$

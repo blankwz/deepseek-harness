@@ -1,0 +1,25 @@
+language: typescript
+files:
+- '**/main/**'
+- '**/src/main/**'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+message: 调用点直接手拼窗口态操作（如 setFullScreen(!win.isFullScreen()) 原地翻转）绕过了统一的窗口态门控：原生全屏的
+  setFullScreen 是异步生效，翻转式切换在过渡期间会与其他几何/状态操作产生竞态，且在全屏/迷你模式下直接最小化会静默失败。应改为通过单一权威窗口态控制器（getWindowModeController
+  / initializeWindowMode）以 reconcile 队列串行化处理，先显式退出全屏再执行最小化等几何操作。
+rule:
+  any:
+  - pattern: $WIN.setFullScreen(!$WIN.isFullScreen())
+  - pattern: if ($WIN.isFullScreen()) { $$$ }
+constraints:
+  WIN:
+    regex: ^(win|mainWin|mainWindow|window)$
+note: 规则刻意收窄到『原地翻转式 setFullScreen(!isFullScreen())』以及『检测到全屏就直接 return/早退』这两类散落的手拼窗口态判断，抓的是修复前
+  window.ts 中 toggle-fullscreen IPC 与 toggleWindowMaximize 的旧写法；修复后所有几何/窗口态操作走统一控制器（显式目标态
+  + reconcile 串行化），不再出现翻转式调用，因此修复后文件 0 命中。
+id: r-electron-g0912f3
+severity: warning

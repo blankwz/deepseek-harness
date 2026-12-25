@@ -1,0 +1,25 @@
+language: javascript
+message: IPC handler 在异步初始化完成前用同步快照（`!connection`）判断就绪状态：'尚未就绪'、'进行中'、'失败'三种状态被压缩成一个布尔值，导致启动竞态下把'还没好'误判为'不可用'而直接抛错。应改为统一守卫：先
+  `await` 启动 Promise（用 try/catch 捕获其失败），再重新校验所有条件（包括等待期间可能变化的信任检查），最后才执行动作，例如把判断收敛到一个
+  `ensureHostActionReady(event, msg, { allowWithoutHost, requireReady })` 异步守卫中供所有
+  handler 复用。
+rule:
+  all:
+  - pattern: if ($$$COND) { throw new Error($$$ARGS) }
+  - has:
+      pattern: '!connection'
+      stopBy: end
+files:
+- '**/*.js'
+- '**/*.mjs'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 规则窄匹配：只命中 handler 中以同步 `!connection` 快照作为条件并直接 throw 的 if 语句（修复前的写法）。修复后的代码统一通过
+  `ensureHostActionReady` 异步守卫先 `await hostStartup` 再校验 `isHostReady()`，不再出现 `!connection`
+  同步快照判断，因此 0 命中。
+id: r-electron-g40829f
+severity: warning

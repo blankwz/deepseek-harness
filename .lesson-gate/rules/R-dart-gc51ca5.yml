@@ -1,0 +1,27 @@
+language: javascript
+message: '把『被否定的观察』直接当作分类结论：这里仅凭『offered 里的 context 没有出现在 admitted 中』（absence-of-observation）就打上
+  status: ''blocked''，等价于 anomaly = missing_evidence(A) && missing_evidence(B)——被
+  host 静默恢复（refreshContext）的 protected context 也会被误报为 blocked，产生假阳性。正确做法是先取正向证据：先构造
+  droppedContexts（保留 item.control === ''protected'' 的正向判定，status 分为 ''restored'' /
+  ''blocked''），再由 droppedContexts 过滤出 blockedContexts。即 anomaly = active_evidence(channel_A)
+  && missing_evidence(channel_B)，不要用纯否定式分类。'
+rule:
+  pattern: 'const blockedContexts = $$$SRC.filter(($F) => !$ADM.some($G)).map(($C)
+    => ({ $$$SPREAD, status: ''blocked'' }))'
+files:
+- '**/*.js'
+- '**/*.jsx'
+- '**/*.mjs'
+- '**/*.ts'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: '规则窄化点：要求变量名 blockedContexts、negated some(...) 过滤器、以及 map 内联对象字面量中直接出现 status:
+  ''blocked'' 这三要素同时成立。修复后代码中 blockedContexts 来自 droppedContexts.filter((item) =>
+  item.status === ''blocked'')（无 negated some、无内联 map 赋 status），故 0 命中。'
+id: r-dart-gc51ca5
+severity: warning

@@ -1,0 +1,20 @@
+language: cpp
+message: 哨兵文件/状态标志被当作'存在即崩溃'使用，且用裸 bool/指针传参在层间传递语义，未做所有权(flock+fd-inode)校验。请改为：哨兵=锁定文件+所有权验证（flock(LOCK_NB)
+  区分活进程、fd_matches_path 校验 inode），所有退出收敛到单一出口 exitApp()，只在所有权校验后 unlink 自己的标记。
+rule:
+  all:
+  - pattern: bool is_wayland = false;
+files:
+- '**/my_application.cc'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 规则故意收窄：只命中修复前在函数体内以裸局部 bool 初始化 is_wayland（随后经 GINT_TO_POINTER 跨层传递、无所有权语义）这一写法。修复后
+  is_wayland 是 struct _MyApplication 的字段声明（无 '= false' 初始化），且配套引入了 flock/fd_matches_path/render_check_fd
+  所有权机制，因此修复后文件 0 命中。若要扩大覆盖，可在同类文件中追加对 'if (g_file_test($PATH, G_FILE_TEST_EXISTS))
+  { $$$ }' 后紧跟无条件 g_unlink($PATH) 且无 flock 校验的组合检测。
+severity: warning
+id: r-cpp-ga77bc1

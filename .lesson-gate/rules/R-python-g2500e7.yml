@@ -1,0 +1,19 @@
+language: javascript
+message: 工厂函数只有一个带默认值的外层参数，内部工具全部闭包捕获该单一可变上下文，检查目标随赋值/调用方漂移（如只读安装态回退分支从未被测试执行）。修复方式：显式参数化（如增加
+  options 参数并逐项判定 allowPreparePool 等开关），把 freshness/权限检查写成对每个候选路径独立判定的纯函数，并为每个分支（含只读回退）写守卫测试。
+rule:
+  pattern: const $NAME = async ($A = {}) => ({ $$$ })
+files:
+- '**/*.mjs'
+- '**/*.js'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 命中修复前的 `export const GeminiAgentTools = async (ctx = {}) => ({ ... })`：单默认参数
+  + 直接返回对象字面量的闭包工厂。修复后改为 `(ctx = {}, options = {}) => { ... }`（两参数 + block body），pattern
+  的单参数 `$A = {}` 与 parenthesized 对象返回体均不再匹配，因此修复后文件 0 命中。
+id: r-python-g2500e7
+severity: warning

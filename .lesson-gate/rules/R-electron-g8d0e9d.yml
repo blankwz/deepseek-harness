@@ -1,0 +1,22 @@
+language: typescript
+message: '不要把环境自带的全局 `fetch` 直接注入 HTTP 客户端抽象点：Node（undici）的 fetch 是无状态的，没有 cookie
+  jar，遇到『Set-Cookie 自引用重定向』的站点会无限循环、一个字节都拿不到。请在注入点包一层明确会话/凭据语义的适配器——Electron 主进程用
+  `net.fetch(input, { ...init, credentials: ''include'' })`（走 Chromium 网络栈、带 cookie），并加注释说明为什么不能用裸
+  fetch。'
+rule:
+  pattern: fetch
+  inside:
+    kind: arguments
+files:
+- '**/main/**'
+- '**/src/main/**'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 命中『把裸全局 fetch 作为实参传入（注入 HTTP 客户端）』的写法，即 identifier `fetch` 出现在调用实参列表中。修复后的代码注入的是命名适配器
+  `downloadFetch`，标识符不同，不会命中；普通调用 `fetch(url)` 的 callee 不在 arguments 里，也不会误报。
+id: r-electron-g8d0e9d
+severity: warning

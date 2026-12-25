@@ -1,0 +1,24 @@
+language: cpp
+message: 来自网络(wire)的长度字段只做了单向 `v > MAX` 检查，负值会穿透检查并在后续被隐式转换为巨大的无符号数参与内存操作（缓冲区溢出）。解析不可信输入时，每个
+  length 字段必须同时满足非负且 ≤ 缓冲容量：改为 `if (v < 0 || v > MAX) return -1;`，且对每个字段独立校验（如 `len_arr[i]`
+  需单独上界检查），不要只依赖聚合性的 parser_pos 位置检查。
+rule:
+  pattern: if ($V > $MAX) { $$$BODY }
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: '规则刻意收窄：只命中形如 `if (n/len/len_arr[i] > max_*标识符) { ... }` 的单向检查。修复后的正确写法有两类保护使其不被命中——条件为
+  `n < 0 || n > max_blob_packet_num`（''||'' 复合表达式不匹配 `$V > $MAX`），或右值是 `max_data_len
+  + (int)sizeof(u32_t)` 这样的复合表达式（不满足 MAX 为纯 identifier 的约束）。注意：规则无法通过数据流确认被比较变量确实来自
+  read_u32/read_u16，在其他仓库使用时若误报过多，可结合 code review 收敛（例如改用 `has: {pattern: $V = (int)read_u32(...),
+  stopBy: end}` 等上下文补充约束）。'
+id: r-cpp-g8f4df8
+severity: warning
+constraints:
+  V:
+    regex: ^(n\b|len\b|len_arr\[)
+  MAX:
+    kind: identifier

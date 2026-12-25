@@ -1,0 +1,21 @@
+language: typescript
+message: 不要直接用字符串拼接/模板字符串插值未知类型的字段（如 tool.arguments）。当字段是对象时会被静默序列化成 '[object Object]'，日志信息丢失且无任何报错。应先
+  typeof 收窄：字符串直接用，其他类型走 JSON.stringify。
+rule:
+  pattern: $OBJ.name + '(' + $OBJ.arguments + ')'
+files:
+- '**/*.ts'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 只匹配 `X.name + '(' + X.arguments + ')'` 这种将 arguments 字段直接字符串拼接的写法；修复后的代码先做 typeof
+  收窄并使用模板字符串 `${...}`，结构完全不同，因此 0 命中。
+id: r-typescript-g891b37
+severity: warning
+constraints:
+  OBJ:
+    regex: ^(tool|t|item|x)$

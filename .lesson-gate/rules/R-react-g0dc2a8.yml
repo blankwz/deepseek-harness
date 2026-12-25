@@ -1,0 +1,33 @@
+language: typescript
+message: 自定义 jsx-runtime 只 re-export 了 prod.js（jsx/jsxs/Fragment），缺少 createElement
+  导出。automatic JSX transform 在 `{...obj}` 后跟 `key` 的场景会走 createElement 分支并从同一 importSource
+  拉 createElement，导出缺失会导致运行时 import 到 undefined 而静默崩溃。请在 index.ts 补上 `export { createElement
+  } from './createElement.js';`（需包一层兼容逻辑时先 import 原生 createElement 再 re-export 包装版）。
+rule:
+  all:
+  - kind: program
+  - has:
+      pattern: export * from './prod.js';
+      stopBy: end
+  - not:
+      has:
+        pattern: export { $$$A } from './createElement.js';
+        stopBy: end
+  - not:
+      has:
+        pattern: export { createElement }
+        stopBy: end
+files:
+- '**/jsx-runtime/**/*.ts'
+- '**/jsx-runtime/**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 规则定位在 jsx-runtime 模块的入口文件：要求存在 `export * from './prod.js';` 且整个文件中找不到任何 createElement
+  的 re-export（覆盖 `export { createElement } from './createElement.js'` 与本地命名导出两种修法）。修复后的文件因包含
+  createElement 导出而不命中。
+id: r-react-g0dc2a8
+severity: warning

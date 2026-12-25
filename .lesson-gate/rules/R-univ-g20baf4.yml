@@ -1,0 +1,16 @@
+language: typescript
+message: RSS feed 的最新条目仍是旧版本内容（首条指向 /benchmarks/），说明发布后没有更新动态生成的 feed 数据。应把 ITEMS
+  数组的第一条更新为新版本信息（如 v7.1.1，link 指向新的功能页），保持 RSS 首条与最新 release 一致。
+rule:
+  pattern: "const ITEMS = [\n  {\n    title: $TITLE,\n    link: $LINK,\n    pubDate:\
+    \ $DATE,\n    description: $DESC\n  },\n  $$$REST\n]"
+files:
+- '**/+server.ts'
+- '**/rss/**'
+note: 规则精确匹配 ITEMS 数组首条对象且其 link 指向 /benchmarks/（旧首条内容）。修复后的文件首条已换成 v7.1.1 /hooks/，不满足约束，0
+  命中；v7.1.0 条目虽仍在数组中，但不再是数组首元素，不会被 pattern 的首元素位置匹配到。
+id: r-univ-g20baf4
+severity: warning
+constraints:
+  LINK:
+    regex: /benchmarks/

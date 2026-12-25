@@ -1,0 +1,26 @@
+language: cpp
+message: 赋值被藏在了『读取数据成功』的条件分支里：控制流依赖错误导致核心赋值可能永不执行；另外 `!=` 与 `|=` 仅一字符之差，`x != y;`
+  作为表达式语句合法但毫无副作用，标志位会被静默漏设。请把只依赖已获取数据的赋值提到成功分支之外（读取 PEB 成功后立即赋值），标志位设置一律使用 `|=` 赋值而非
+  `!=` 比较。
+rule:
+  any:
+  - pattern: this->ImageBase = reinterpret_cast<void*>(LocalPeb->ImageBaseAddress);
+    inside:
+      stopBy: neighbor
+      pattern: if (ReadProcessMemory($$$ARGS)) { $$$PRE this->ImageBase = reinterpret_cast<void*>(LocalPeb->ImageBaseAddress);
+        $$$POST }
+  - kind: expression_statement
+    has:
+      pattern: $OBJ != $FLAG
+      stopBy: neighbor
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 第一个分支精准抓取『ImageBase 赋值作为 ReadProcessMemory 成功分支的直接子语句』这一结构——修复后赋值被提到外层 if 体内、内层
+  if 之外，不再是该 if 的直接子语句，因此 0 命中。第二个分支抓取『表达式语句仅为 != 比较且无赋值目标』的写法，对应 `this->Flags !=
+  FLAG;` 这类把比较误作赋值的副作用丢失。
+id: r-cpp-g2b4789
+severity: warning

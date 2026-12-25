@@ -1,0 +1,19 @@
+language: typescript
+message: 'codegen 产物中 optional 字段被生成成了必填的 `field: T | null`（缺少 `?`）。这通常是 schema 序列化依赖（msgspec/pydantic
+  等）被隐式升级导致的产物漂移：环境修复时不要用 `uv pip install -e .` 这类会 fresh-resolve 并升级传递依赖的命令，改用 `uv
+  pip install --no-deps -e .`（或 `uv sync`）锁定工具链，再重新生成产物，保证本地与 CI 产物逐位一致。'
+rule:
+  kind: property_signature
+  regex: ^\s*[A-Za-z_]\w*:\s*(string \| null|components\["schemas"\]"\w+"\[\] \| null)\s*;?\s*$
+files:
+- '**/generated*.ts'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: '规则刻意收窄：只命中 codegen 产物（generated*.ts）里『缺 `?` 的 `T | null` 属性签名』。修复后的行是 `field?:
+  T | null`，属性名后是 `?` 而非 `:`，regex 的 `^\s*\w+:` 锚定不匹配，因此 0 命中。匹配错误的必填 nullable 属性说明生成时依赖版本与锁定工具链不一致，产物已漂移。'
+id: r-python-g1d81d8
+severity: warning

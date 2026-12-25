@@ -1,0 +1,24 @@
+language: typescript
+message: 点击外部判断把 outside 当成 contains 的简单取反，忽略了第三种状态：event.target 所在元素已被移除（disconnected）。此时
+  contains 返回 false，被误判为 outside，导致已卸载节点的冒泡事件也触发 handler。修复：先检查 `!target.isConnected`
+  提前 return，再做 inside/outside 判断。
+rule:
+  pattern: if (!$EL || $EL.contains($EVENT.target as Node)) { $$$BODY }
+  not:
+    has:
+      pattern: $X.isConnected
+      stopBy: end
+files:
+- '**/*.ts'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 匹配『const el = ref.current + if (!el || el.contains(event.target as Node)) return』这种把
+  outside 等价于 contains 取反的写法，并要求被匹配子树内不存在任何 isConnected 检查；修复后的代码在 contains 前已有 `!target.isConnected`
+  守卫且不含该 if 形态，因此 0 命中。
+id: r-react-g36d8e3
+severity: warning

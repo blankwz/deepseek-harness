@@ -1,0 +1,18 @@
+language: javascript
+message: 直接 `class X extends MDX` 把对第三方库（js-mdict）的懒加载/内部契约耦合死了：一旦同一套惰性解析逻辑要复用到 MDD
+  或库内部结构变化，就得复制整份子类或依赖未公开实现。改为 `const withLazyKeyBlocks = (Base) => class extends
+  Base { ... }` 这种高阶组合（mixin/factory），在调用处传入具体基类（`withLazyKeyBlocks(MDX)`），使共享逻辑与具体第三方类解耦，且能对基类能力做运行时检查后回退。
+rule:
+  pattern: class $C extends MDX { $$$ }
+files:
+- '**/*.js'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 命中 `class ... extends MDX` 的直接子类化写法；修复后代码通过 `withLazyKeyBlocks(Base)` 工厂以 `class
+  extends Base` 参数化基类，不再出现字面 `MDX` 作为 extends 目标，故 0 命中。
+id: r-electron-gf94548
+severity: warning

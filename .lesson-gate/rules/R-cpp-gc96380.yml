@@ -1,0 +1,26 @@
+language: cpp
+message: 线程池的停机/join 被放在了单例析构函数里：静态析构阶段晚于 worker 线程退出，线程可能仍访问已析构的 static 数据（析构顺序竞争）。把停机逻辑抽成
+  quiesce()，并用 qAddPostRoutine([](){ Singleton::instance().quiesce(); }) 挂到早于 static
+  destruction 的钩子上；仅在退出时才失效的资源改为 immortal 静态（new 且永不 delete）。
+rule:
+  all:
+  - pattern: $T::~$T() { $$$ }
+  - has:
+      pattern: $P.waitForDone()
+      stopBy: end
+files:
+- '**/*.cpp'
+- '**/*.cc'
+- '**/*.cxx'
+- '**/*.h'
+- '**/*.hpp'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 只命中『析构函数体内直接做线程池 join/waitForDone 停机』的写法；修复后析构函数只调用 quiesce()，不含 waitForDone，0
+  命中。
+id: r-cpp-gc96380
+severity: warning

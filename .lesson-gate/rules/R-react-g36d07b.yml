@@ -1,0 +1,19 @@
+language: typescript
+message: 动画尺寸按视口无上限放大（scaleFactor 固定为 4），4K 屏上 mask 会超过 15000px，每帧重栅格化的面积随分辨率平方增长，导致高分辨率设备掉帧。修复：根据
+  window.innerWidth/innerHeight 检测高分辨率并用 Math.min 给 mask 尺寸设绝对上限（如 5000px），同时添加 will-change
+  / translateZ(0) 等合成层提示，并降级昂贵的 filter 和 linear() easing。动画性能取决于目标用户设备，而不是开发机。
+rule:
+  pattern: const scaleFactor = 4
+files:
+- '**/*.ts'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: '刻意收窄为只命中「scaleFactor 被无条件声明为字面量 4」这一错误写法。修复后的代码中 scaleFactor 的值是三元表达式 `isHighResolution
+  ? 2.5 : 4`，不再是无条件字面量，因此整份修复后文件 0 命中。避免用宽泛的算术/模板字符串匹配（如 viewportSize * scaleFactor），以防在其他仓库误报正常用法。'
+id: r-react-g36d07b
+severity: warning

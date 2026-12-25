@@ -1,0 +1,24 @@
+language: javascript
+message: React 的 setState 是异步的：在同一回调里 setDraft 追加新 item 后立即依赖新 DOM 节点（如滚动定位）会拿不到元素。正确做法是把『待滚动
+  id』存为状态（如 setPendingScrollItemId(item.id)），在 useEffect 里用 requestAnimationFrame
+  重试，确认 refs 中节点已挂载后再 scrollTo，而不是在 updater 里用 createBlankItem 直接塞进数组后同期操作 DOM。
+rule:
+  pattern: 'return { ...$CUR, items: [...$CUR.items, $NEW] }'
+constraints:
+  NEW:
+    pattern: createBlankItem($$$)
+files:
+- '**/*.jsx'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 规则刻意收窄：只命中『setDraft 的 updater 返回值里把 createBlankItem(...) 直接 push 进 items 数组』这一错误写法（修复前
+  addItem 第 218 行）。修复后的版本先在外面调用 createBlankItem 生成 item 并 setPendingScrollItemId(item.id)，updater
+  里 push 的是带 label 的对象字面量而非 createBlankItem 调用，因此 0 命中；clear/handleCreateSchedule
+  的 setDraft 不含数组 spread，也不会被命中。
+id: r-electron-g006e9d
+severity: warning

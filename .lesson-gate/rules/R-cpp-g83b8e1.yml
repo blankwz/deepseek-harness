@@ -1,0 +1,22 @@
+language: cpp
+message: kernel 层源文件直接定义/调用了 features 层（SubDatabaseManager 等）的符号，形成隐式反向依赖：静态库单次从左到右扫描下无论链接顺序如何都可能无法解析。请把依赖上层符号的方法体拆到
+  features 层源文件（如 environment_subdatabase.cpp / environment_blob.cpp），或在基座中只调抽象接口、把重成员改为首次使用时惰性构造。
+rule:
+  any:
+  - pattern: env.$X = std::make_unique<SubDatabaseManager>($$$)
+  - pattern: Result<SubDatabase> Environment::$F($$$) { $$$ }
+files:
+- '**/environment.cpp'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: '规则用两条窄 pattern 精确命中本次 bug 的写法：(1) kernel 层 open() 路径里对 features 层类 SubDatabaseManager
+  的直接实例化（修复后已改为惰性构造，此行不存在）；(2) 留在基座层 environment.cpp 中、以 Result<SubDatabase> 为返回类型的
+  Environment 成员函数定义（修复后已整体迁移到 features 层）。故意不匹配 changefeed::createDurableChangeFeed
+  的调用本身——修复后代码在 #if 分支里仍调用它，ast-grep 无法感知预处理条件，匹配它会导致修复后文件非 0 命中。文件过滤限定 environment.cpp（本次问题所在的
+  kernel 层基座源文件），避免在其他仓库乱报。'
+id: r-cpp-g83b8e1
+severity: warning

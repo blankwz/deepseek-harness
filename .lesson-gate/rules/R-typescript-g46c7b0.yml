@@ -1,0 +1,11 @@
+language: typescript
+message: 检查文件扩展名应用 url.pathname.endsWith()，而不是 url.hostname：hostname 只包含主机部分，永远不以
+  .css 结尾，条件恒为 false，导致 CSS 不会被当作 CSS Modules 重新导入，HMR 对这类文件完全失效。请将 hostname 改为 pathname。
+rule:
+  pattern: url.hostname.endsWith($ARG)
+note: 窄匹配：只命中对 URL 对象的 hostname 做 .endsWith 扩展名检查的写法；修复后使用 pathname，不会命中。扩展名列表可按需扩充。
+id: r-typescript-g46c7b0
+severity: warning
+constraints:
+  ARG:
+    regex: ^"\.(css|js|mjs|scss|less|json)"$

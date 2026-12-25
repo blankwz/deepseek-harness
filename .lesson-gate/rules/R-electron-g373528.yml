@@ -1,0 +1,39 @@
+language: javascript
+message: 在 Electron 运行时里用 node:fs（existsSync/openSync/readFileSync/createReadStream/statSync
+  等）直接访问 .asar 路径，即使你在 finally 里 closeSync，Electron 注入的 ASAR 虚拟文件系统也会把底层 C++ Archive
+  放进进程级缓存并持有 OS 句柄直到进程退出，导致外部 .asar 被锁死、他方无法更新。改法：不要依赖调用点逐一修复，应走未包装的原始 API（original-fs
+  / createRequire 拿到无封装 fs），或在每个 Electron 宿主入口尽早设置 process.noAsar = true 并用 try/finally
+  RAII 辅助函数（withNoAsar）保证恢复；纯 Node 单测环境无此封装，所以测试全绿也发现不了。
+rule:
+  any:
+  - pattern: existsSync($ARG)
+  - pattern: openSync($ARG, $$$)
+  - pattern: openSync($ARG)
+  - pattern: readFileSync($ARG, $$$)
+  - pattern: readFileSync($ARG)
+  - pattern: statSync($ARG, $$$)
+  - pattern: statSync($ARG)
+  - pattern: createReadStream($ARG, $$$)
+  - pattern: createReadStream($ARG)
+  - pattern: createWriteStream($ARG, $$$)
+  - pattern: createWriteStream($ARG)
+  - pattern: lstatSync($ARG, $$$)
+  - pattern: lstatSync($ARG)
+constraints:
+  ARG:
+    regex: (?i)\.?asar
+files:
+- '**/*.js'
+- '**/*.mjs'
+- '**/*.cjs'
+- '**/*.ts'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 匹配任何以 .asar 命名的路径（字符串字面量或含 asar 的标识符）作为第一参数传给 node:fs 的同步/流式 API。修复后文件已无此类调用，0
+  命中；纯 Node 测试或走 original-fs / process.noAsar 的正确写法不命中。
+id: r-electron-g373528
+severity: warning

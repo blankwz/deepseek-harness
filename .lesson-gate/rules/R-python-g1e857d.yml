@@ -1,0 +1,27 @@
+language: typescript
+message: delay 在此处被消费做毫秒换算，但入口缺少非有限数守卫：IEEE-754 中 NaN 参与任何 <、>、== 比较都返回 false，`if
+  (delay < 0) throw` 结构上拦不住 NaN；±Infinity 能通过负数检查，后续换算产生溢出/无意义值。必须先做 `if (!Number.isFinite(d))
+  throw new RangeError(...)` 收窄，再做 `d < 0` 区间比较，且同一校验要在所有入口（add 与 addBulk）复制执行。
+rule:
+  all:
+  - pattern: const $R = buildRetryOverride($M)
+  - inside:
+      stopBy: end
+      kind: method_definition
+      not:
+        has:
+          stopBy: end
+          pattern: Number.isFinite($A)
+files:
+- '**/*.ts'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+severity: error
+note: 锚定在消费 merged.delay 的语句上：只要所在方法体内不存在 Number.isFinite 守卫即报错。修复后 add/addBulk 方法体中都插入了
+  `if (!Number.isFinite(...)) throw`，因此整份修复后文件 0 命中；pattern 锚定 buildRetryOverride
+  的消费点，不会在其他仓库乱报。
+id: r-python-g1e857d

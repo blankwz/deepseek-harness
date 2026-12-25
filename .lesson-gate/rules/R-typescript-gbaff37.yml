@@ -1,0 +1,18 @@
+language: typescript
+message: bin 入口只导入了 initAction，没有导入/注册 createAction，导致 lib 里已有的 create action 对 CLI
+  用户不可达。CLI 子命令和它的 action 应在同一个变更里一起添加：导入 createAction，并注册 program.command('create
+  ...').action(createAction)。同时提示文案不要手写文件名，应从共享常量派生，避免多处复制粘贴后脱节。
+rule:
+  pattern: import { initAction } from '../lib/migrateDynamo'
+files:
+- '**/src/bin/**'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 规则故意很窄：只在 bin 目录中匹配未带上 createAction 的 migrateDynamo 导入，即 create action 未被 CLI
+  入口接上的典型痕迹；修复后 createAction 已被导入，不会命中。
+id: r-typescript-gbaff37
+severity: warning

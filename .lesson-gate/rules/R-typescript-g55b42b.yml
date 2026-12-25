@@ -1,0 +1,16 @@
+language: javascript
+message: 示例脚本用 './_marked.js' 这样的相对路径硬编码引用共享文件，但文件实际位于 tests/ 目录。当共享文件被移动后，非测试入口（如
+  example/）不参与 CI，断链不会被发现。请使用与真实位置一致的路径（如 '../tests/_marked.js'），并在 CI 中对 example/*.js
+  运行 node --check 或实际执行以验证可解析。
+rule:
+  pattern: import $A from '$SRC'
+files:
+- '**/example/**'
+note: 命中从当前目录以 ./ 开头的相对路径 import；修复后使用 ../tests/_marked.js 的写法不以 ./ 开头，不会被命中。其余行（'fs'、'../index.js'、'path'、'url'）同样不满足
+  ./ 前缀，0 命中。规则刻意收窄到 example/ 目录：这个 bug 的根因是 example 等非测试入口被移动文件的工具遗漏，其他目录的 ./ 相对
+  import 属于正常写法，不应误报。
+id: r-typescript-g55b42b
+severity: warning
+constraints:
+  SRC:
+    regex: ^\./

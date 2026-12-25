@@ -1,0 +1,19 @@
+language: typescript
+message: 不要用 process.cwd() 作为相对路径锚点：插件代码运行在宿主工具链进程内，cwd 由启动命令决定而非项目根，resolve(relativePath)
+  会随调用环境漂移，导致生成文件位置错乱。应显式使用必填的 baseDir（如 vite 的 config.root），不可缺省回退到 cwd；同时异步钩子需做重入合并（deferred
+  队列）避免并发交错写生成文件。
+rule:
+  pattern: let $BASE = process.cwd()
+files:
+- '**/*.ts'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 命中『隐式以 process.cwd() 初始化可变 baseDir』这一根因特征（修复前第 188 行）。修复后用可选 baseDir + 重入合并（isRunning/awaitingDeferred），不再出现
+  process.cwd() 初始化，故整文件 0 命中；其他仓库中只有真正以 cwd 作插件状态锚点时才会报。
+id: r-electron-g9124fd
+severity: warning

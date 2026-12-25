@@ -1,0 +1,25 @@
+language: typescript
+message: 外部内容（README/Markdown）经 marked 转换后是 raw HTML，marked 不做安全转义；直接交给 v-html 会造成
+  XSS，且本插件拥有特权 API，XSS 会升级为提权。必须用 DOMPurify.sanitize() 包裹后再返回，与更新日志渲染保持同一套消毒规则。
+rule:
+  pattern: marked($$$ARGS)
+  not:
+    inside:
+      kind: call_expression
+      has:
+        pattern: DOMPurify.sanitize($$$)
+        stopBy: end
+      stopBy: end
+files:
+- '**/*.{ts,vue}'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 只命中把 marked($$$) 直接当表达式使用（未包裹 DOMPurify.sanitize）的写法；修复后代码使用 marked.parse(...)
+  且包裹在 DOMPurify.sanitize 中，均不命中。member 调用 marked.parse(...) 与 marked.parse(text,
+  {async:false}) 天然不被 `marked($$$)` 结构匹配。
+id: r-electron-g73574f
+severity: warning

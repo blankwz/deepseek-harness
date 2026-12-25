@@ -1,0 +1,23 @@
+language: cpp
+message: 对已是宽字符（std::wstring）的字段重复调用 ToWide，会把 UTF-16 当 UTF-8 再解码一次导致乱码。字段已是目标编码时直接传引用/成员（const
+  std::wstring& t = field_; 或 field_.c_str()）；若确需转换，仅对真正是窄字符（UTF-8）的输入使用 ToWide。
+rule:
+  pattern: ToWide($ARG)
+files:
+- '**/*.cpp'
+- '**/*.cc'
+- '**/*.h'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 利用 Google 风格成员变量尾下划线命名约定（update_title_/update_version_/update_sub_ 均以 _ 结尾）收窄匹配：仅命中
+  ToWide(<member field>) 这种把类内 wstring 字段再转宽的写法。修复后的 const std::wstring& title = update_title_;、update_sub_.c_str()
+  等正确写法不含 ToWide 调用，天然 0 命中。若项目存在其他命名的 wstring 字段误用，可放宽 regex 或在 constraints 中结合类型检查扩展。
+id: r-cpp-gf8dd59
+severity: warning
+constraints:
+  ARG:
+    regex: ^\w+_$

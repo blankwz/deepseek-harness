@@ -1,0 +1,21 @@
+language: typescript
+files:
+- '**/*.ts'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+message: IPC 通道名复用导致双向消息串道："rpc-message" 同时被用作 invoke（请求-响应）与推送通道。ipcMain.handle 与
+  ipcMain.on 会在不同模式下监听同名通道，消息可能被错误 handler 吞掉，或 invoke 无人 handle 直接 reject。请按语义拆分通道名：请求-响应用独立常量（如
+  RPC_INVOKE = "rpc-invoke"），单向推送保留 "rpc-message"，ipcMain.handle/ipcRenderer.invoke
+  与 ipcMain.on/ipcRenderer.on 各用各的常量。
+rule:
+  kind: string
+  regex: (ipcMain\.handle|ipcRenderer\.invoke)[^"']*"rpc-message"
+note: '只命中把 "rpc-message" 同时用作 handle/invoke（请求-响应）方向的写法；修复后 handle/invoke 已改用 "rpc-invoke"，而
+  on/send("rpc-message") 属于合法的单向推送方向，不会被匹配。regex 与 kind: string 配对使用，避免误伤其他仓库中的普通字符串。'
+id: r-electron-g4178b1
+severity: warning

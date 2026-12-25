@@ -1,0 +1,19 @@
+language: typescript
+message: 环境守卫写在唯一解析入口上，粒度过大：`if (!isElectron) return null` 会让 Web/PWA 端整条解析管线静默死亡。管线中存在不依赖
+  Electron 的纯 HTTP 兜底实现（如内置网易云源），应把环境差异下沉为『候选过滤』——非 Electron 时只保留不依赖受限能力的 provider——而不是在入口处熔断。守卫应针对『依赖某能力的实现』，而不是『整个入口』。
+rule:
+  pattern: if (!isElectron) return null
+files:
+- '**/resolver.ts'
+- '**/services/**/*.ts'
+- '**/renderer/**/*.ts'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 只匹配『入口早退吞掉整条管线』的精确写法 `if (!isElectron) return null`。修复后代码中 isElectron 的守卫改为过滤候选（`if
+  (!isElectron) { ... }` 且分支体不是裸 return null），不会被命中；该 pattern 过于具体，在正常业务代码中不会乱报。
+id: r-electron-g4e242c
+severity: warning

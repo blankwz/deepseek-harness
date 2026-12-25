@@ -1,0 +1,29 @@
+language: typescript
+message: 'Delimiter/structure matching is done on the raw value without first validating
+  the container shape — the same trap as pairing fenced-block delimiters across container
+  prefixes. Here, /^10\./ or /^192\.168\./ is tested against `host` unconditionally,
+  so a public DNS name like `10.example.com` is misclassified as a private/local address
+  and swallowed into the fallback path. Before treating any ''inside'' match as authoritative,
+  verify the full shape first: add a guard `if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(host))
+  return false;` (only an IPv4 literal can be a private address) and only then run
+  the prefix-based checks.'
+rule:
+  pattern: if (/^10\./.test(host) || /^192\.168\./.test(host)) return true;
+  follows:
+    pattern: if (host.endsWith('.local')) return true;
+files:
+- '**/openai-compat-failover.ts'
+- '**/*failover*.ts'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 'Hits the unguarded private-range check in isLocalFallbackUrl (before-fix line
+  77). In the fixed file the same statement''s immediate previous sibling is the IPv4-literal
+  guard `if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(host)) return false;` instead of the
+  `.local` check, so the default stopBy: neighbor on `follows` keeps the fixed file
+  at 0 hits.'
+id: r-go-ge80091
+severity: warning

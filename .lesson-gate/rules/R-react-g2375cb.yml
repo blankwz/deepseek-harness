@@ -1,0 +1,16 @@
+language: javascript
+message: 证据/验证矩阵只按 UI 维度（viewport×theme×locale）展开，缺 OS/平台维度；依赖 bump 携带的 Windows 平台专属修复（如
+  windows-frameless-caption）只被 headless macOS 单平台 CI 覆盖，成为验证盲区。改法：先按变更 diff 枚举受影响平台（getAffectedPlatforms），把
+  OS 纳入 CI matrix 或写显式豁免记录（requireExemptionRecord），不允许'应该在 Windows 上没问题'式静默过关。
+rule:
+  kind: comment
+  regex: sg-v1\.11\.1
+files:
+- scripts/kit-disposition.mjs
+- '**/kit-disposition.mjs'
+note: '本经验的可执行落点在该脚本的 pinned sg 版本声明处：修复前的门禁只对''已知、可 headless 复现''的案例（pinned sg-v1.11.1）设防，未按变更影响面配齐
+  OS 维度。规则用 kind: comment + regex 锁定过期的 pin 版本标记 sg-v1.11.1——修复后全部替换为 sg-v2.1.0，故
+  0 命中；files 收紧到该处置脚本避免在其他仓库乱报。若要推广为通用检查，应改为 lint CI 配置文件中测试矩阵缺 platforms/OS 维度（可用
+  yaml 规则另写）。'
+id: r-react-g2375cb
+severity: warning

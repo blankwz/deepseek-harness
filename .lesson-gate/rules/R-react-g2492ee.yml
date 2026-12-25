@@ -1,0 +1,26 @@
+language: typescript
+message: 'sitemap() 是同步函数且只返回本地静态路由，动态后端实体（如 resources）不会被收录，且默认 build 时求值时后端不可达。改为
+  async function sitemap(): Promise<MetadataRoute.Sitemap>，运行时 fetch 各后端实体来源（加 export
+  const dynamic = ''force-dynamic''），fetch 失败降级返回空数组而非整体置空，并把所有可路由来源逐一拼进返回数组。'
+rule:
+  kind: function_declaration
+  has:
+    field: name
+    pattern: sitemap
+  not:
+    has:
+      kind: await_expression
+      stopBy: end
+files:
+- '**/sitemap.{ts,tsx,js}'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: '只在 sitemap 文件里匹配名为 sitemap 的同步函数声明：修复前是同步 `function sitemap(): MetadataRoute.Sitemap`，修复后是
+  `async function sitemap(): Promise<...>`（async 函数体含 await_expression，被 not 排除），因此修复后
+  0 命中。'
+id: r-react-g2492ee
+severity: warning

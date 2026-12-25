@@ -1,0 +1,21 @@
+language: c
+message: '直接在 `if (order != mo_Relaxed)` 里裸调 osal_compiler_barrier() 是旧版内存屏障降级逻辑的影子代码路径：它藏在
+  #ifdef MDBX_HAVE_C11ATOMICS 等非默认编译分支里，不参与默认构建，函数重构（如重命名为 osal_fence_producer/consumer）后会静默失修。请改用
+  osal_memory_fence(order, write)（其内部按需调用 osal_fence_producer/osal_fence_consumer），并为每个非默认编译开关（如
+  MDBX_ENABLE_X=0）建立 EXCLUDE_FROM_ALL 的 build-only 目标并在 CI 中开启，保证该配置永远可编译。'
+rule:
+  pattern: if ($ORDER != mo_Relaxed) osal_compiler_barrier();
+files:
+- '**/*.c'
+- '**/*.h'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 该规则专抓旧写法：条件调用 osal_compiler_barrier()（依赖 order != mo_Relaxed）。修复后的代码统一走 osal_memory_fence
+  宏（内部为 do-while 块，不匹配此一元 if 结构），且新增的 osal_fence_producer/consumer 分支结构不同，因此对修复后文件
+  0 命中。
+id: r-cpp-g2f2fd4
+severity: warning

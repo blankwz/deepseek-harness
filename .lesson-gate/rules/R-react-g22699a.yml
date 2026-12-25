@@ -1,0 +1,22 @@
+language: typescript
+message: 测试 setup 通过 spyOn/mock 静默了 console.error，React 18 的 'not wrapped in act('
+  警告被吞掉：fireEvent 后状态更新被推迟到断言之后，测试'通过'但组件并未处于断言的最终状态。正确做法：不要全局静默警告，而是在 setup 中替换 console.error，把包含
+  'not wrapped in act(' 的调用记入 actWarnings 并转发给原实现，再在 afterEach/afterAll 中 expect(actWarnings.splice(0)).toEqual([])，把
+  act 警告转化为测试失败。
+rule:
+  any:
+  - pattern: vi.spyOn(console, 'error').mockImplementation($$$ARGS)
+  - pattern: import { vi } from 'vitest';
+files:
+- '**/vitest.setup.ts'
+- '**/vitest.setup.tsx'
+- '**/*setup*.ts'
+- '**/*setup*.tsx'
+- '**/test-setup*.ts'
+- '**/testSetup*.ts'
+note: 规则抓两类根因信号：1) vi.spyOn(console,'error').mockImplementation 直接吞掉警告（如 vi.spyOn(console,'error').mockImplementation(()
+  => {})）；2) 测试 setup 文件只 import { vi } 却没有 afterAll/afterEach/expect（即没有 act 警告转失败的检查），修复后的
+  setup import 变为 { afterAll, afterEach, expect, vi } 且以赋值方式转发 console.error，两类 pattern
+  均不再命中。限定在 setup 文件中以避免在普通业务代码里误报。
+id: r-react-g22699a
+severity: warning

@@ -1,0 +1,21 @@
+language: cpp
+message: update_title_ 等字段在入口层已由 UTF-8 转为 wide string（唯一转换点），绘制层再包一层 ToWide 等于对已是
+  UTF-16 的缓冲按 UTF-8 解码，产生乱码。请直接使用字段本身（field.c_str()），不要重复转换。
+rule:
+  pattern: ToWide($FIELD)
+files:
+- '**/*.cpp'
+- '**/*.cc'
+- '**/*.h'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 只命中对 update_*_ wide 字段重复调用 ToWide 的写法（本次 bug 的确切形态）；修复后直接使用字段本身，0 命中。转换点唯一化约定：字段命名/类型应体现编码，入口转换或绘制转换二选一。
+id: r-cpp-gd63327
+severity: warning
+constraints:
+  FIELD:
+    regex: ^update_(title|version|sub)_$

@@ -1,0 +1,27 @@
+language: cpp
+message: 超时/时间戳直接取自 ev_time()/ev_now() 这类可回拨时钟且未做单调化保护：时钟回拨或与其它时钟源（如 ev_now 缓存时间）混用时，deadline
+  相减会得到负的剩余时间。修复：delta 两端必须使用同一时钟源，或在返回前做单调化保护（记录最大值，若回退则补偿 value_fix），优先使用 CLOCK_MONOTONIC。
+rule:
+  kind: return_statement
+  has:
+    kind: identifier
+    regex: ^ev_(time|now)$
+    stopBy: end
+files:
+- '**/*.cpp'
+- '**/*.cc'
+- '**/*.cxx'
+- '**/*.h'
+- '**/*.hpp'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 匹配任何 return 语句中直接返回含 ev_time()/ev_now() 表达式的写法（如 return (u64_t)(ev_time()*1000);
+  或 return (u64_t)(ev_now(...)*1000);）。修复后的 get_current_time_us() 用静态 value_fix/largest_value
+  做单调化补偿后再返回 raw_value + value_fix，return 语句中不再出现 ev_time/ev_now 标识符，故 0 命中；中间赋值行
+  u64_t raw_value=(u64_t)(ev_time()*...) 是 declaration 而非 return_statement，也不会被误报。
+id: r-cpp-g459473
+severity: warning

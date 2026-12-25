@@ -1,0 +1,11 @@
+language: typescript
+message: 在状态不稳定判断上使用 `!this.state('isStable')` 会把 undefined/null 等一切非真值都当作『不稳定』，导致在还没有
+  runnable 的阶段就提前 clearTimeout，吞掉本应生效的超时；而且把『清除超时』与后续 runnable 逻辑放在同一分支序列里，丢失了 runnable.resetTimeout()
+  的自愈路径。改为显式比较 `this.state('isStable') === false`，仅在确知不稳定时清除超时，并补上 `else if (!runnable.state)
+  runnable.resetTimeout()` 让会自己计时的命令重启超时。
+rule:
+  pattern: '!this.state(''isStable'')'
+note: 刻意收窄为字面 pattern：只命中 `!this.state('isStable')` 这一错误写法。修复后代码使用 `this.state('isStable')
+  === false`（不含取反），而 `!runnable.state` 结构不同，均不会命中。
+id: r-rust-g4002a6
+severity: warning

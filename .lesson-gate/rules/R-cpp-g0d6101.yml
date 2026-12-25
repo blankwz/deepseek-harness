@@ -1,0 +1,26 @@
+language: javascript
+message: 运行时符号守卫缺失：本脚本导出了 nm/readelf 解析逻辑，却没有导出 takenOverSystemSymbols。没有这个守卫，自家 so
+  里与 libc.so.6 同名（如 __cxa_thread_atexit_impl、getrandom）的 default-visibility 导出会因 ELF
+  全局符号插入抢占整个进程的符号解析——[[gnu::weak]] 只影响静态链接，不影响动态链接器按加载顺序优先绑定已定义符号，结果是 thread_local
+  析构全部静默失效、只表现为缓慢泄漏。请定义并导出 takenOverSystemSymbols（基于 nm -D --defined-only 的 T/W/i
+  函数与运行时系统导入的交集），并在 CI 中让交集非空即失败。
+rule:
+  pattern: module.exports = $$$
+  regex: parseNmSymbols
+  not:
+    has:
+      regex: takenOverSystemSymbols
+      stopBy: end
+files:
+- '**/runtime-libs.js'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 规则语义：一个导出 parseNmSymbols（即 Linux C++/Python 运行时符号检查脚本）的 module.exports，如果整个赋值表达式子树里没有任何
+  takenOverSystemSymbols，就说明符号抢占守卫还没写/没导出——修复前的文件命中，修复后因导出列表含 takenOverSystemSymbols
+  而 0 命中；不含 parseNmSymbols 的普通 module.exports 不会误报。
+id: r-cpp-g0d6101
+severity: warning

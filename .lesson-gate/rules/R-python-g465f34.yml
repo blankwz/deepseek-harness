@@ -1,0 +1,27 @@
+language: typescript
+files:
+- '**/LocalCrossEncoderReranker.ts'
+- '**/LocalCrossEncoderReranker.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+message: 字符预算不能替代 token 预算：把未裁剪的 input.query 直接按字符启发式（pieceMaxChars 等）处理，CJK/emoji
+  等 token-dense 文本会以 ~2 chars/token 的错误假设挤占 cross-encoder 的 maxSequenceLength 候选窗口。应在
+  tokenizer encode 之后按真实 token 数裁剪（head+tail 各保留一半，裁剪后 re-encode 校验并按溢出量收缩重试），无 tokenizer
+  时才退回保守的字符级 head+tail 裁剪。
+rule:
+  any:
+  - pattern: this.groupByTokenLength($LOADED, input.query, $TEXTS, $MAXSEQ)
+  - pattern: 'passOptions?: { maxSequenceLength?: number; batchSize?: number; pieceMaxChars?:
+      number }'
+constraints: {}
+note: 命中两层错写法：(1) scorePass 的 query 预算只存在于字符层 —— groupByTokenLength 收到的仍是原始 input.query，没有先经
+  tokenizer 按 maxQueryTokens 裁剪；修复后应传入 boundQueryToTokens(loaded, query, maxQueryTokens)
+  的结果。(2) passOptions 类型里只有 pieceMaxChars 字符预算而缺 maxQueryTokens，说明预算定义在错误的计量层。修复后代码引入了
+  boundQueryToTokens（encode→slice head/tail→decode→re-encode 校验→按溢出收缩）并在 passOptions
+  增加 maxQueryTokens，这两个 pattern 均不再命中。
+id: r-python-g465f34
+severity: warning

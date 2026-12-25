@@ -1,0 +1,26 @@
+language: cpp
+message: 库代码中不得调用 exit(0) 终止进程：库无权决定宿主进程的生命周期。这里用任务调度次数累加（timeoutCounter += tick）模拟时间并硬编码
+  magic number 超时阈值，属于临时代码永久化。请改为向调用方暴露回调（如 onIdle(std::function<void()>)）或用 std::chrono
+  的真实时钟 + 可配置的超时值上报状态，由宿主决定是否退出。
+rule:
+  all:
+  - pattern: exit(0)
+  - inside:
+      pattern: if (timeoutCounter >= $LIMIT) { $$$ }
+      stopBy: end
+files:
+- '**/*.cpp'
+- '**/*.cc'
+- '**/*.cxx'
+- '**/*.h'
+- '**/*.hh'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 只命中『timeoutCounter >= whenToTimeout 条件内调用 exit(0)』这一具体越权写法，修复后的文件（无该计数器/无 exit）为
+  0 命中。
+id: r-cpp-g61b0d1
+severity: warning

@@ -1,0 +1,20 @@
+language: typescript
+message: 校验脚本用硬编码白名单正则枚举仓库内 package.json，这是对仓库结构的快照：新增子包不会触发它更新，漏检不报错，校验范围会静默缩小。改为发现式枚举（如
+  git('ls-files', '--', '**/package.json') 或对 ls-tree 结果用 p.endsWith('/package.json')
+  过滤）；若必须保留白名单，需加守卫断言实际 manifest 数 >= 白名单数。
+rule:
+  kind: call_expression
+  regex: \/\^\(packages\\\/\[\^\/\]\+\|website\)\\\/package\\\.json\$\/\.test\(
+files:
+- scripts/**
+- '**/scripts/**'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 精确匹配本次错误的白名单正则文本（^ 恰好两个可选分支 packages/<seg> 与 website）。修复后文件的正则多了第三个分支（packages/uni-app/playground），文本不同因此
+  0 命中；其他仓库若出现完全相同、已导致漏检的硬编码白名单也会被命中。根治方案是改成发现式枚举并删除本规则匹配的调用。
+id: r-univ-g76fd97
+severity: warning

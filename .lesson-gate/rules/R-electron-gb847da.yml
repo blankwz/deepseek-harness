@@ -1,0 +1,17 @@
+language: typescript
+message: 分析器对 defineIpcModule 使用 find-first（findCallTo），当同一文件声明多个 IPC 模块时只取第一个并静默丢弃其余，导致生成产物（per-file
+  键）与运行时语义（per-call 注册）不一致。改为 find-all（findCallsTo）并在 calls.length > 1 时显式抛错，指明违规位置；宁可不出产物，也不出与运行时不符的产物。
+rule:
+  pattern: findCallTo($$$ARGS)
+files:
+- '**/*.ts'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 命中任何对 findCallTo 的调用（find-first 语义）。修复后代码改用 findCallsTo，标识符不同，天然 0 命中；若该工具函数确有合法单匹配用途，可在
+  constraints 中结合目标符号名 'defineIpcModule' 进一步收窄。
+id: r-electron-gb847da
+severity: warning

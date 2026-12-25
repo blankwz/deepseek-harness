@@ -1,0 +1,20 @@
+language: cpp
+message: 异步同步调用把闭包传成 nullptr（如 `obj->Async(nullptr, ...)`）：同步完成后没有任何回调把条目从待回写集合中移除，'是否已同步'的状态永远无人更新，一致性查询会继续用过时的本地快照覆盖远程新值。必须构造携带集合引用的
+  closure（如 `new SyncInodeClosure(set_, obj)`）传给 Async，在 Run() 中按 OK/NOT_FOUND 调用
+  Remove 回收条目；Remove 时用版本号/ctime 比较防止旧数据误删新脏数据。
+rule:
+  pattern: $OBJ->Async(nullptr, $$$REST)
+files:
+- '**/*.cpp'
+- '**/*.cc'
+- '**/*.h'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 只命中 Async 的第一个实参为 nullptr 的成员调用（同步完成无回调回收状态的错误写法）；修复后代码 Async 传入的是 SyncInodeClosure*
+  对象（或 cto 场景下 NewSyncInodeClosure 返回值经判空后传入 closure），首参不再是 nullptr，因此 0 命中。
+id: r-cpp-g7195b1
+severity: warning

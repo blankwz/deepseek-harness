@@ -1,0 +1,14 @@
+language: bash
+message: 发布脚本用 `|| echo` 把 `git push origin` 失败降级为日志，tag 推送失败后流程照常进行，产出引用不存在 tag 的
+  release。关键步骤失败必须中止：去掉 `|| echo`，脚本开头加 `set -euo pipefail`，并在发布前断言构建版本与 `$VERSION`
+  一致。
+rule:
+  pattern: git push origin "v${VERSION}" || echo $$$ARGS
+files:
+- '**/*.sh'
+- '**/release*'
+- '**/*.bash'
+note: 刻意收窄：只命中 tag 参数为字面量 "v${VERSION}" 且用 `|| echo` 吞错的形式。修复后写法改为 refs/tags/ 前缀并仍可能保留
+  `|| echo`，其 tag 参数不再是 "v${VERSION}" 字面量，因此不命中；同时避免在其它仓库对所有 `|| echo` 模式误报。
+id: r-python-g3dbd4c
+severity: warning

@@ -1,0 +1,16 @@
+language: typescript
+message: 不要把 basename/展示名（如 project.name）当作全局资源标识键写入 lookup Map：同名文件/目录会互相覆盖（后写覆盖先写）。应使用完整相对路径（project.url
+  / filePath）作为唯一查找键，并区分'展示名'与'查找键'；跨钩子传参用 URL 查询参数（必要时 encodeURIComponent），不要用模块级可变全局变量隐式传状态。
+rule:
+  pattern: $MAP.set($OBJ.name, $$$ARGS)
+files:
+- '**/*.ts'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 只命中把 .name（basename/展示名）作为 Map set 首参的写法；修复后代码用 .url 作键，不会命中。
+id: r-typescript-g76ecb9
+severity: warning

@@ -1,0 +1,24 @@
+language: typescript
+message: 禁止从构建产物目录（dist/out/build/lib）导入，必须引用源码路径。从 dist 导入会让代码依赖构建时序（dist 未生成或过期则编译失败或使用旧类型），且源码修改后类型不同步。请改为从源码路径
+  import，并在 tsconfig 中将编译产物目录从 include/rootDir 排除。
+rule:
+  kind: import_statement
+  regex: (import\s+[\s\S]*?from\s+['"][^'"]*(?:^|/)(?:dist|out|build|lib)(?:/|['"]))
+files:
+- '**/*.ts'
+- '**/*.tsx'
+ignores:
+- '**/dist/**'
+- '**/out/**'
+- '**/build/**'
+- '**/lib/**'
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+- '**/*.d.ts'
+note: regex 直接匹配整条 import 语句文本，抓取 from 子句中包含 dist/out/build/lib 产物目录段的路径；修复后路径为 ../readmodels/...
+  不含这些目录段，故 0 命中。ignores 同时排除产物目录自身文件与测试夹具，避免在其他仓库乱报。
+id: r-typescript-g156eab
+severity: warning

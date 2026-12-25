@@ -1,0 +1,24 @@
+language: bash
+message: 不要用 `pip index versions` 这类面向人类的 CLI 输出做包元数据解析：其格式无稳定性承诺，grep/awk/cut 链式提取任何一环出错都会静默产出空值或错值，且未闭环校验（下载复算哈希）就写回
+  formula。改用有稳定性承诺的机器接口（PyPI JSON API），用 jq 结构化解析（字段缺失即 fail hard），校验 SHA 格式并下载复算后再写入；sed
+  全局替换须带上下文锚定，或直接用包管理器官方命令（如 brew bump-formula-pr）。
+rule:
+  any:
+  - pattern: pip index versions $DEP
+  - pattern: $(pip index versions $DEP | $$$)
+  - pattern: $(pip index versions $DEP --format=json | $$$)
+  - kind: command
+    regex: ^sed$
+    has:
+      field: argument
+      stopBy: end
+      regex: s\|sha256 \"[0-9a-f]\*\"\|
+      kind: raw_string
+files:
+- '**/*.sh'
+- '**/release*'
+note: 核心锚点是 `pip index versions`（不稳定的 CLI 人类输出被当作机器接口）以及无上下文锚定的 `sed s|sha256 ...|`
+  全局替换。修复后代码改用 curl PyPI JSON API + awk 定位 resource 块，不含 `pip index` 也不含该 sed 模式，因此
+  0 命中；普通 grep/cut 提取本身不作为命中条件，避免在别的仓库误报。
+id: r-python-g8b32f9
+severity: warning

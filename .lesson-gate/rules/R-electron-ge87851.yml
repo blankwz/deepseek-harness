@@ -1,0 +1,22 @@
+language: typescript
+message: 环境探测结果在模块顶层固化成常量（isWorker/WIN）：模块一旦被跨上下文复用（同一 bundle 在 window 和 worker 中执行），判断用的是首次加载时的环境而非当前上下文。应改为在类实例化（constructor）时求值并保存为实例属性，如
+  this._isWorker = typeof document === 'undefined'。
+rule:
+  kind: variable_declarator
+  has:
+    field: value
+    any:
+    - pattern: typeof document === 'undefined'
+    - pattern: self
+files:
+- '**/*.ts'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 只命中模块顶层把环境探测（typeof document === 'undefined' / self）固化到 isWorker/WIN 常量的 variable_declarator；修复后改为
+  constructor 内 this._isWorker / this._WIN 赋值，不满足 name 与 initializer 条件，0 命中。
+id: r-electron-ge87851
+severity: warning

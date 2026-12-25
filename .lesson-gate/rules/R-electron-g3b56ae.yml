@@ -1,0 +1,33 @@
+language: typescript
+message: Reader-stage regex runs on the raw, escape-laden text while a second stage
+  re-derives a cleaned version of the same text — two stages of one pipeline derive
+  different canonical strings, so the gate (`.test`) and the classification (`.test`
+  on stripped text) disagree. Derive the canonical text once (strip ANSI/normalize
+  first), persist that canonical form, and run every downstream matcher against the
+  same value; never let one stage re-derive the key from partial input the writer
+  saw in fuller form.
+rule:
+  pattern: const $TEXT = $SRC.replace(/\x1b\[[0-9;?]*[ -/]*[@-~]/g, " ")
+  inside:
+    kind: function_declaration
+    stopBy: end
+    has:
+      kind: call_expression
+      stopBy: end
+      regex: \.test\(
+files:
+- '**/*.ts'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 'Hits the ''test on unstripped text, then strip into a second variable for further
+  tests'' idiom: the same buffer is canonicalized differently per stage. The stripped-regex
+  literal plus a co-located `.test` call keeps the rule narrow enough to miss the
+  rewritten signal-based classifier (which rebuilds visible text from cursor movement
+  and never re-derives from raw chunks).'
+severity: warning
+id: r-electron-g3b56ae

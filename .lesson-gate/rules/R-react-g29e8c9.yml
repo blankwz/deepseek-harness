@@ -1,0 +1,15 @@
+language: javascript
+message: <Markdown children={all} /> 这种写法踩了公共 API 的坑：Markdown 组件的可定制能力（style/rules/plugins）没有以公开属性的形式从入口
+  re-export 出来，消费者只能用裸 children 调用，文档里的 style/rules/plugins 用不上。改成显式传入 style、rules、plugins
+  等组件公开 props，并确保这些工具（如 StyleSheet、PluginContainer、markdown-it 插件工具）在包入口被正确 export（用
+  barrel export * 或构建期自动生成入口，消除手工维护清单导致的漏导出）。
+rule:
+  pattern: <Markdown children={$CHILD} />
+constraints:
+  CHILD:
+    regex: ^all$
+note: 规则故意收窄：只命中把内容以 children 属性裸传给 Markdown、又没有携带任何公共定制 API（style/rules/plugins）的调用点。修复后的写法在同一
+  JSX 上补齐了 style/rules/plugins 等公开属性，不再命中；文件中其他未被本次修复触及的行也保持 0 命中，避免在其它仓库里对合法的 children
+  用法乱报。
+id: r-react-g29e8c9
+severity: warning

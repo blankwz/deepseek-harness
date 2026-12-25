@@ -1,0 +1,19 @@
+language: typescript
+message: 把宿主自身可执行文件（process.execPath）当 Node 解释器来运行 credential helper 子进程：打包版 Electron
+  启用安全熔断（禁用 RUN_AS_NODE）后该子进程无法启动，git 拿不到凭据；开发环境不启用熔断所以本地全绿。不要依赖宿主二进制的『解释器副角色』，应把子任务委托给系统独立工具（如系统
+  curl --config），宿主二进制只做 UI；并为『executable 不能作为 Node 运行』补守卫测试（伪造 execPath 指向打包产物路径）。
+rule:
+  pattern: const helperCommand = `!${quote(process.execPath)} ${quote($HELPER)}`
+files:
+- '**/*.ts'
+- '**/*.tsx'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 只匹配『用 quote(process.execPath) 拼接 git credential helper 命令』这一处错误写法；修复后改用 quote(hostCurlPath())
+  且命令结构不同，不会命中。pattern 用反引号模板串整体匹配，避免依赖模板子节点 kind。
+id: r-electron-g997ee9
+severity: warning

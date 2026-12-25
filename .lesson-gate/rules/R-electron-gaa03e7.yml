@@ -1,0 +1,19 @@
+language: javascript
+message: 生成的注入代码在模板字符串里 require("fs")，而 sandboxed preload 没有 Node 内建模块白名单之外的能力，require("fs")
+  会 undefined/抛错且异常被 catch(_) {} 吞掉，静默失败。请把磁盘 IO 移到主进程（用 app.getPath 派生路径 + ipcRenderer.send
+  / ipcMain.on），不要在 preload/渲染侧直写磁盘。
+rule:
+  kind: template_string
+  regex: require\(\s*["']fs["']
+files:
+- '**/*.js'
+ignores:
+- '**/*_test.*'
+- '**/*_tests.*'
+- '**/tests/**'
+- '**/*.test.*'
+- '**/*.spec.*'
+note: 注入代码整段位于模板字符串内，AST 层面表现为 template_string；用 regex 在模板串内容里定位 require("fs")，精确命中修复前的
+  getPreloadInjection 注入模板，且修复后文件已不含任何模板字符串，0 命中。
+id: r-electron-gaa03e7
+severity: warning
