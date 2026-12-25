@@ -88,7 +88,13 @@ function actionInjectedOf(c: TestClient): SettingsDocumentActionInjected {
 
 function expectSeated(c: TestClient): void {
   for (const [name, component] of SEATS) {
-    expect(ownEntries(c, name).map(entry => entry.component)).toEqual([component])
+    const components = ownEntries(c, name).map(entry => entry.component)
+    if (name === 'settings.section') {
+      expect(components).toContain(component)
+      expect(components).toHaveLength(3)
+    } else {
+      expect(components).toEqual([component])
+    }
   }
 }
 
@@ -113,7 +119,7 @@ describe('ui-settings-general apply', () => {
     expect(c.ctx.slots.spec('settings.general.item')).toEqual({ kind: 'list', scope: 'root' })
     // The shared developer-tool control belongs to General; onboarding remains feature-owned.
     expect(c.ctx.slots.spec('settings.general.group')).toEqual({ kind: 'list', scope: 'root' })
-    expect(c.ctx.slots.entries('settings.general.group.display.item').filter(row => row.locale === NS).map(row => row.options.id)).toEqual(['developer-tools'])
+    expect(c.ctx.slots.entries('settings.general.group.display.item').filter(row => row.locale === NS).map(row => row.options.id)).toEqual(['developer-tools', 'lody-display-preferences'])
     const updatesRows = c.ctx.slots.entries('settings.general.group.updates.item').filter(row => row.locale === NS)
     expect(updatesRows.map(row => row.options.id)).toEqual(['current-version'])
     expect(updatesRows[0]!.inject!().unlock).toBeUndefined()
@@ -273,7 +279,7 @@ describe('ui-settings-general apply', () => {
     // subscription), not re-registration.
     SEATS.forEach(([name], i) => {
       expect(c.ctx.slots.getVersion(name)).toBe(zhVersions[i]!)
-      expect(ownEntries(c, name)).toHaveLength(1)
+      expect(ownEntries(c, name)).toHaveLength(name === 'settings.section' ? 3 : 1)
     })
     expect(generalLabel(c)).toBe('General')
     await vi.waitFor(() => {
@@ -370,7 +376,7 @@ describe('ui-settings-general apply', () => {
     })
     expect(c.ctx.slots.spec('settings.general.item')).toEqual({ kind: 'list', scope: 'root' })
     expect(c.ctx.slots.spec('settings.general.group')).toEqual({ kind: 'list', scope: 'root' })
-    expect(c.ctx.slots.entries('settings.general.group.display.item').filter(row => row.locale === NS).map(row => row.options.id)).toEqual(['developer-tools'])
+    expect(c.ctx.slots.entries('settings.general.group.display.item').filter(row => row.locale === NS).map(row => row.options.id)).toEqual(['developer-tools', 'lody-display-preferences'])
     expect(c.ctx.slots.entries('settings.general.group.updates.item').filter(row => row.locale === NS).map(row => row.options.id)).toEqual(['current-version'])
     // The recovered registrations still ride the locale path.
     const english = localeView('en', 1)

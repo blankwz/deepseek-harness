@@ -312,10 +312,9 @@ describe('current version', () => {
   )
 
   it.each([
-    ['Current version: 1.2.3-rc.4', en],
-    ['当前版本：1.2.3-rc.4', zh],
+    ['Current version: 0.0.2', en],
+    ['当前版本：0.0.2', zh],
   ])('renders the localized release label %s', (expected, dictionary) => {
-    vi.stubEnv('DSH_CLIENT_VERSION', '1.2.3-rc.4')
     const translate: TriggerContentProps['t'] = (key, params) => {
       let text = (dictionary as Record<string, string>)[key] ?? key
       for (const [name, value] of Object.entries(params ?? {})) text = text.replace(`{${name}}`, String(value))
@@ -326,10 +325,10 @@ describe('current version', () => {
     expect(screen.queryByRole('button')).toBeNull()
   })
 
-  it('omits the row when a partial build has no version metadata', () => {
+  it('always renders our custom release version even when upstream env metadata is absent', () => {
     vi.stubEnv('DSH_CLIENT_VERSION', undefined)
     const view = render(<CurrentVersionRow {...kit} t={t} useChannel={inactiveUseChannel} />)
-    expect(view.container.textContent).toBe('')
+    expect(view.container.textContent).toContain('Current version:')
   })
 
   it('unlocks the nightly channel after 5 clicks and confirmation while keeping Cancel focused first', async () => {

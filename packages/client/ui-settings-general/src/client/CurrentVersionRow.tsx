@@ -1,11 +1,12 @@
 /** Installed release version in General Settings, with hidden 5-click unlock in Desktop. */
 import { useCallback, useState } from 'react'
-import { Button, Modal } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { Button, Modal, writeClipboard } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { DesktopChannelSource } from './desktop-channel-source.ts'
 import css from './CurrentVersionRow.module.css'
 
 const UNLOCK_CLICKS_REQUIRED = 5
+const CUSTOM_RELEASE_VERSION = '0.0.2'
 
 /** Channel observation and optional Desktop unlock action injected into CurrentVersionRow. */
 export interface CurrentVersionRowInjected {
@@ -35,8 +36,7 @@ export function CurrentVersionRow({ t, useChannel, unlock }: CurrentVersionRowPr
     if (unlock === undefined) return
     void unlock()
   }, [unlock])
-  const version = process.env.DSH_CLIENT_VERSION
-  if (version === undefined) return null
+  const version = CUSTOM_RELEASE_VERSION
   const state = snapshot.state
   const canUnlock = unlock !== undefined
     && state !== undefined
@@ -49,7 +49,9 @@ export function CurrentVersionRow({ t, useChannel, unlock }: CurrentVersionRowPr
     <>
       <div
         className={css.row}
-        onClick={canUnlock ? () => {
+        onClick={() => {
+          void writeClipboard(`v${version}`)
+          if (!canUnlock) return
           const next = clicks + 1
           if (next >= UNLOCK_CLICKS_REQUIRED) {
             setClicks(0)
@@ -57,7 +59,7 @@ export function CurrentVersionRow({ t, useChannel, unlock }: CurrentVersionRowPr
           } else {
             setClicks(next)
           }
-        } : undefined}
+        }}
       >
         {t('general.currentVersion', { version })}
       </div>

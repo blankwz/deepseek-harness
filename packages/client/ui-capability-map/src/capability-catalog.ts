@@ -407,6 +407,26 @@ export const CAPABILITY_CATALOG: readonly CapabilityNodeDef[] = [
       labelEn: 'Open Model Settings',
     },
   },
+  {
+    id: 'orch-lody-settings-workbench',
+    domainId: 'orchestration',
+    tier: 2,
+    origin: 'custom',
+    titleZh: '宽屏设置工作台与快捷指令',
+    titleEn: 'Wide Settings Workbench & Prompt Shortcuts',
+    summaryZh: '借鉴 Lody 的桌面设置中心，扩宽设置弹窗至 88vw/1140px 并支持容器查询响应式侧栏，补全对话宽屏模式、终端字体/字号/连字预览、排队消息策略、外部路径启动器、Git 提交身份、可视化 ACP 供应商管理与可复用 /command 快捷指令。',
+    summaryEn: 'Lody-inspired wide settings modal (88vw/1140px with container-query icon rail), conversation wide mode, terminal font/size/ligatures preview, queued-message policy, external path launcher, Git commit identity, visual ACP provider manager, and reusable /command prompt shortcuts.',
+    pluginMatchers: ['@deepseek-ai/dsh-client-ui-settings-general', 'ui-settings-general'],
+    displayPlugins: ['@deepseek-ai/dsh-client-ui-settings-general'],
+    requires: ['orch-acp-provider'],
+    benchmarkRefs: ['Lody', 'Cursor Settings', 'Zed Settings'],
+    jumpTarget: {
+      kind: 'panel',
+      panelId: 'settings',
+      labelZh: '打开设置工作台',
+      labelEn: 'Open Settings Workbench',
+    },
+  },
 
   // ── 2. Computer Use & Execution ───────────────────────────────────────────
   {

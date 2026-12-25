@@ -110,16 +110,18 @@
   position: relative;
   z-index: 1;
   display: grid;
-  grid-template-columns: 212px minmax(0, 1fr);
+  grid-template-columns: 240px minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
   grid-template-areas:
     'title header'
     'nav options';
-  width: 824px;
-  height: min(800px, calc(100vh - 2 * max(24px, var(--dsh-frame-overlay-top, 24px))));
+  width: min(88vw, 1140px);
+  height: min(90vh, 920px, calc(100vh - 2 * max(24px, var(--dsh-frame-overlay-top, 24px))));
   max-width: calc(100vw - 48px);
   border-radius: var(--dsw-radius-panel);
   overflow: hidden;
+  container-type: inline-size;
+  container-name: settings-panel;
   background: var(--dsw-alias-bg-layer-2);
   box-shadow: var(--dsw-elevation-prominent);
   /* Elevated surface: the scrollbar thumb takes the l2 elevation tokens.
@@ -129,6 +131,33 @@
      styles/scrollbar.css for the rebinding contract). */
   --dsh-scrollbar-thumb: var(--dsw-alias-scrollbar-bg-l2);
   --dsh-scrollbar-thumb-hover: var(--dsw-alias-scrollbar-hover-l2);
+}
+
+@container settings-panel (max-width: 720px) {
+  .panel {
+    grid-template-columns: 56px minmax(0, 1fr);
+  }
+
+  .nav {
+    padding: 10px 8px 0;
+  }
+
+  .navTitle {
+    padding: 22px 8px 8px;
+    text-align: center;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .navCell {
+    justify-content: center;
+    padding: 9px 0;
+  }
+
+  .navLabel {
+    display: none;
+  }
 }
 
 .panel:focus {

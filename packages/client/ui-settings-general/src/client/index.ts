@@ -45,6 +45,11 @@ import { SettingsDocumentAction } from './SettingsDocumentAction.tsx'
 import type { SettingsDocumentActionInjected } from './SettingsDocumentAction.tsx'
 import { SettingsDocumentStore } from './settings-document-store.ts'
 import { HostReleasePrompt, type HostReleasePromptInjected } from './HostReleasePrompt.tsx'
+import { LodyDisplayPreferencesRow, type LodyDisplayPreferencesInjected } from './LodyDisplayPreferencesRow.tsx'
+import { LodyWorkflowPreferencesRow, type LodyWorkflowPreferencesInjected } from './LodyWorkflowPreferencesRow.tsx'
+import { AcpProvidersSection, type AcpProvidersSectionInjected } from './AcpProvidersSection.tsx'
+import { PromptShortcutsSection, type PromptShortcutsSectionInjected } from './PromptShortcutsSection.tsx'
+import { lodyPreferencesStore, promptShortcutsStore } from './lody-preferences.ts'
 import { en, ja, es, fr, de, ru, pt, zh, type SettingsKey } from './locales.ts'
 
 export type {
@@ -96,6 +101,18 @@ export function apply(ctx: ClientContext): void {
       },
     }),
   }, DeveloperToolsRow))
+  ctx.slots.inject('settings.general.group.display.item', () => ctx.slots.register({
+    name: 'settings.general.group.display.item', id: 'lody-display-preferences', order: 25, locale: NS,
+    inject: (): LodyDisplayPreferencesInjected => ({
+      hooks: { prefs: lodyPreferencesStore },
+    }),
+  }, LodyDisplayPreferencesRow))
+  ctx.slots.inject('settings.general.group.interaction.item', () => ctx.slots.register({
+    name: 'settings.general.group.interaction.item', id: 'lody-workflow-preferences', order: 25, locale: NS,
+    inject: (): LodyWorkflowPreferencesInjected => ({
+      hooks: { prefs: lodyPreferencesStore },
+    }),
+  }, LodyWorkflowPreferencesRow))
   // Version information follows the core preferences; Desktop binds hidden 5-click channel unlock.
   const inactiveChannel = createSnapshotStore<DesktopChannelSnapshot>({ failed: false })
   let channel: DesktopChannelSource | undefined
@@ -348,6 +365,41 @@ export function apply(ctx: ClientContext): void {
       } } }
     },
   }, GeneralSection))
+  ctx.slots.inject('settings.section', () => ctx.slots.register({
+    name: 'settings.section',
+    id: 'acp-providers',
+    order: 25,
+    label: () => (t('title') === '设置' ? 'ACP 供应商' : 'ACP Providers'),
+    locale: NS,
+    inject: (): AcpProvidersSectionInjected => ({
+      saveToHost: async (providers) => {
+        try {
+          const response = await ctx.remote.settings.mutate(
+            'llm-acp-provider',
+            [{ op: 'set', path: ['providers'], value: JSON.parse(JSON.stringify(providers)) }],
+            undefined,
+          )
+          if (response.ok) return { ok: true }
+          return { ok: false, message: response.error.message }
+        } catch (error) {
+          return {
+            ok: false,
+            message: error instanceof Error ? error.message : String(error),
+          }
+        }
+      },
+    }),
+  }, AcpProvidersSection))
+  ctx.slots.inject('settings.section', () => ctx.slots.register({
+    name: 'settings.section',
+    id: 'prompt-shortcuts',
+    order: 35,
+    label: () => (t('title') === '设置' ? '快捷指令' : 'Prompt Shortcuts'),
+    locale: NS,
+    inject: (): PromptShortcutsSectionInjected => ({
+      hooks: { shortcuts: promptShortcutsStore },
+    }),
+  }, PromptShortcutsSection))
   // The page's module system applies no plugin update from another Host release; this dialog offers the reload.
   const releasePromptInjected = (): HostReleasePromptInjected => ({
     dismissRelease: () => { ctx.modules.entries.dismissRelease() },
