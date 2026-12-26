@@ -547,6 +547,26 @@ export const CAPABILITY_CATALOG: readonly CapabilityNodeDef[] = [
       labelEn: 'Open Interaction Settings',
     },
   },
+  {
+    id: 'orch-lody-acp-capabilities-inbox-review',
+    domainId: 'orchestration',
+    tier: 2,
+    origin: 'custom',
+    titleZh: 'ACP 模型能力声明、全局收件箱与派生审查清单树',
+    titleEn: 'ACP Model Capabilities, Global Attention Inbox & Derived Review Tree',
+    summaryZh: '吸收 Lody 三项核心工程设计：1) 扩展 MiniMax Code / Grok / Pi / Devin ACP 预设并解析 `_meta.lody.modelCapabilities` 逐模型思考强度与极速档位；2) 跨会话全局收件箱（富源去重、待处理优先排序与交互栏）；3) 以代码片段为单一真源的折叠目录三态代码审查清单树。',
+    summaryEn: 'Ports three Lody engineering strengths: extended ACP presets (MiniMax Code, Grok, Pi, Devin) with per-model `_meta.lody.modelCapabilities` parsing, Global Attention Inbox projection & bar with rich-source deduplication, and single-source-of-truth collapsed tri-state code review checklist tree.',
+    pluginMatchers: ['@deepseek-ai/dsh-llm-acp-provider', '@deepseek-ai/dsh-client-ui-sidebar', '@deepseek-ai/dsh-client-ui-chat', '@deepseek-ai/dsh-client-ui-settings-general'],
+    displayPlugins: ['@deepseek-ai/dsh-llm-acp-provider', '@deepseek-ai/dsh-client-ui-sidebar', '@deepseek-ai/dsh-client-ui-chat'],
+    requires: ['orch-acp-provider', 'ui-lody-live-chat-integration'],
+    benchmarkRefs: ['Lody ACP Capabilities', 'Lody Global Inbox', 'Lody Code Review Checklist'],
+    jumpTarget: {
+      kind: 'panel',
+      panelId: 'settings',
+      labelZh: '打开 ACP 供应商预设',
+      labelEn: 'Open ACP Presets',
+    },
+  },
 
   // ── 2. Computer Use & Execution ───────────────────────────────────────────
   {

@@ -28,7 +28,18 @@ export type AcpProvidersSectionProps =
   PropsLocale<'settings'> &
   InjectFace<AcpProvidersSectionInjected>
 
-const PRESET_ORDER: readonly AcpPresetId[] = ['claude', 'codex', 'kimi', 'antigravity', 'dsh', 'custom']
+const PRESET_ORDER: readonly AcpPresetId[] = [
+  'claude',
+  'codex',
+  'kimi',
+  'minimax-code',
+  'grok',
+  'pi',
+  'devin',
+  'antigravity',
+  'dsh',
+  'custom',
+]
 
 export function AcpProvidersSection({ saveToHost, t }: AcpProvidersSectionProps) {
   const isZh = t('title') === '设置'

@@ -6,7 +6,17 @@
  */
 
 /** Built-in ACP provider preset identifier. */
-export type BuiltinAcpPresetId = 'claude' | 'codex' | 'kimi' | 'antigravity' | 'dsh' | 'custom'
+export type BuiltinAcpPresetId =
+  | 'claude'
+  | 'codex'
+  | 'kimi'
+  | 'minimax-code'
+  | 'grok'
+  | 'pi'
+  | 'devin'
+  | 'antigravity'
+  | 'dsh'
+  | 'custom'
 
 /** How an ACP provider process is launched. */
 export type AcpLaunchKind = 'native-acp-cli' | 'adapter-cli' | 'custom-command'
@@ -54,6 +64,46 @@ export const BUILTIN_ACP_PRESETS: Readonly<Record<BuiltinAcpPresetId, BuiltinAcp
     staticEnv: { KIMI_CODE_NO_AUTO_UPDATE: '1' },
     fallbackModelId: 'kimi-k2.5',
     fallbackModelName: 'Kimi K2.5',
+  },
+  'minimax-code': {
+    presetId: 'minimax-code',
+    displayName: 'MiniMax Code (ACP)',
+    kind: 'native-acp-cli',
+    defaultCommand: 'minimax-code',
+    defaultArgs: ['acp'],
+    staticEnv: {},
+    fallbackModelId: 'minimax-m2',
+    fallbackModelName: 'MiniMax M2',
+  },
+  grok: {
+    presetId: 'grok',
+    displayName: 'Grok CLI (ACP)',
+    kind: 'adapter-cli',
+    defaultCommand: 'grok-acp',
+    defaultArgs: [],
+    staticEnv: {},
+    fallbackModelId: 'grok-4',
+    fallbackModelName: 'Grok 4',
+  },
+  pi: {
+    presetId: 'pi',
+    displayName: 'Pi Coding Agent (ACP)',
+    kind: 'native-acp-cli',
+    defaultCommand: 'pi',
+    defaultArgs: ['acp'],
+    staticEnv: {},
+    fallbackModelId: 'pi-default',
+    fallbackModelName: 'Pi Default',
+  },
+  devin: {
+    presetId: 'devin',
+    displayName: 'Devin CLI (ACP)',
+    kind: 'adapter-cli',
+    defaultCommand: 'devin-acp',
+    defaultArgs: [],
+    staticEnv: {},
+    fallbackModelId: 'devin-default',
+    fallbackModelName: 'Devin Default',
   },
   antigravity: {
     presetId: 'antigravity',

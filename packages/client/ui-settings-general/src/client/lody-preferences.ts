@@ -10,7 +10,17 @@ import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
 export type QueuedMessageBehavior = 'queue' | 'merge' | 'interrupt'
 export type PathLauncherPreset = 'vscode' | 'cursor' | 'zed' | 'finder' | 'terminal' | 'custom'
 export type GitIdentityMode = 'auto' | 'custom'
-export type AcpPresetId = 'claude' | 'codex' | 'kimi' | 'antigravity' | 'dsh' | 'custom'
+export type AcpPresetId =
+  | 'claude'
+  | 'codex'
+  | 'kimi'
+  | 'minimax-code'
+  | 'grok'
+  | 'pi'
+  | 'devin'
+  | 'antigravity'
+  | 'dsh'
+  | 'custom'
 export type AcpPermissionMode = 'reject' | 'allow'
 
 export interface LodyPreferences {
@@ -95,6 +105,30 @@ export const ACP_UI_PRESET_DEFAULTS: Readonly<Record<AcpPresetId, {
     command: 'kimi',
     args: 'acp',
     fallbackModels: 'kimi-k2.5',
+  },
+  'minimax-code': {
+    displayName: 'MiniMax Code (ACP)',
+    command: 'minimax-code',
+    args: 'acp',
+    fallbackModels: 'minimax-m2',
+  },
+  grok: {
+    displayName: 'Grok CLI (ACP)',
+    command: 'grok-acp',
+    args: '',
+    fallbackModels: 'grok-4',
+  },
+  pi: {
+    displayName: 'Pi Coding Agent (ACP)',
+    command: 'pi',
+    args: 'acp',
+    fallbackModels: 'pi-default',
+  },
+  devin: {
+    displayName: 'Devin CLI (ACP)',
+    command: 'devin-acp',
+    args: '',
+    fallbackModels: 'devin-default',
   },
   antigravity: {
     displayName: 'Antigravity (ACP)',

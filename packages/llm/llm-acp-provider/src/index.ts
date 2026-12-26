@@ -135,6 +135,18 @@ export type {
   SupervisedProcessState,
   SupervisorOptions,
 } from './supervisor.ts'
+export {
+  getBuiltinModelControlBinding,
+  getDeclaredModelControls,
+  isAcpModelCapabilitiesDeclaration,
+  isBuiltinEffortConfigId,
+  readAcpModelCapabilitiesMeta,
+} from './model-capabilities.ts'
+export type {
+  AcpModelCapabilitiesDeclaration,
+  AcpModelControls,
+  BuiltinModelControlBinding,
+} from './model-capabilities.ts'
 
 export const name = 'llm-acp-provider'
 export const inject = ['llm']
