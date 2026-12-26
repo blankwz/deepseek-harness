@@ -91,7 +91,7 @@ function expectSeated(c: TestClient): void {
     const components = ownEntries(c, name).map(entry => entry.component)
     if (name === 'settings.section') {
       expect(components).toContain(component)
-      expect(components).toHaveLength(3)
+      expect(components).toHaveLength(4)
     } else {
       expect(components).toEqual([component])
     }
@@ -279,7 +279,7 @@ describe('ui-settings-general apply', () => {
     // subscription), not re-registration.
     SEATS.forEach(([name], i) => {
       expect(c.ctx.slots.getVersion(name)).toBe(zhVersions[i]!)
-      expect(ownEntries(c, name)).toHaveLength(name === 'settings.section' ? 3 : 1)
+      expect(ownEntries(c, name)).toHaveLength(name === 'settings.section' ? 4 : 1)
     })
     expect(generalLabel(c)).toBe('General')
     await vi.waitFor(() => {

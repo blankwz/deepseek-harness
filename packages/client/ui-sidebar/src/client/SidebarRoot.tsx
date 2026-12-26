@@ -18,6 +18,7 @@ import type {
   SidebarSectionOwnerProps,
 } from './contract/slots.ts'
 import { CUSTOM_APP_VERSION_LABEL } from './custom-version.ts'
+import { GlobalInboxHost } from './GlobalInboxHost.tsx'
 import { FIXED_PANEL_ID } from './panel-pins.ts'
 import { createScrollHandoff } from './scroll-handoff.ts'
 import css from './SidebarRoot.module.css'
@@ -347,6 +348,7 @@ export function SidebarRoot({
           className={css.scrollArea}
           data-sidebar-scrollport={wide ? '' : undefined}
         >
+          <GlobalInboxHost wide={wide} locale={t('session.new') === '新建对话' ? 'zh' : 'en'} />
           {panels.length > 0 && (
             <nav className={css.panelList} aria-label={t('panels.label')}>
               {panels.filter(({ id }) => id === FIXED_PANEL_ID || !hasEntryActions || !unpinned.includes(id)).map(({ id, label }) => (

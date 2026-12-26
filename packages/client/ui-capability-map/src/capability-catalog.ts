@@ -567,6 +567,26 @@ export const CAPABILITY_CATALOG: readonly CapabilityNodeDef[] = [
       labelEn: 'Open ACP Presets',
     },
   },
+  {
+    id: 'ui-lody-usage-quota-and-sidebar-inbox',
+    domainId: 'orchestration',
+    tier: 2,
+    origin: 'custom',
+    titleZh: '用量配额卡片、53 周热力图日历与侧边栏顶部收件箱挂载',
+    titleEn: 'Usage Quota Cards, 53-Week Heatmap Calendar & Sidebar Top Inbox',
+    summaryZh: '在设置弹窗新增《用量与配额》独立分页（各供应商滚动窗口配额进度条 + 53x7 用量热力图日历 + 实时事件更新），并将 GlobalInboxHost 实时挂载至展开侧边栏顶部（空闲零占位，有待处理事项自动浮现）。',
+    summaryEn: 'Adds a live Usage & Quota settings section with provider rolling-window quota cards and a 53x7 contribution heatmap calendar, and live-mounts GlobalInboxHost at the top of the expanded sidebar.',
+    pluginMatchers: ['@deepseek-ai/dsh-client-ui-settings-general', '@deepseek-ai/dsh-client-ui-sidebar'],
+    displayPlugins: ['@deepseek-ai/dsh-client-ui-settings-general', '@deepseek-ai/dsh-client-ui-sidebar'],
+    requires: ['orch-lody-acp-capabilities-inbox-review'],
+    benchmarkRefs: ['Lody QuotaCard', 'Lody Usage Calendar', 'Lody Sidebar Inbox'],
+    jumpTarget: {
+      kind: 'panel',
+      panelId: 'settings',
+      labelZh: '打开用量与配额',
+      labelEn: 'Open Usage & Quota',
+    },
+  },
 
   // ── 2. Computer Use & Execution ───────────────────────────────────────────
   {

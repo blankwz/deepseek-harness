@@ -49,6 +49,7 @@ import { LodyDisplayPreferencesRow, type LodyDisplayPreferencesInjected } from '
 import { LodyWorkflowPreferencesRow, type LodyWorkflowPreferencesInjected } from './LodyWorkflowPreferencesRow.tsx'
 import { AcpProvidersSection, type AcpProvidersSectionInjected } from './AcpProvidersSection.tsx'
 import { PromptShortcutsSection, type PromptShortcutsSectionInjected } from './PromptShortcutsSection.tsx'
+import { UsageQuotaSection } from './UsageQuotaSection.tsx'
 import { lodyPreferencesStore, promptShortcutsStore } from './lody-preferences.ts'
 import { en, ja, es, fr, de, ru, pt, zh, type SettingsKey } from './locales.ts'
 
@@ -400,6 +401,13 @@ export function apply(ctx: ClientContext): void {
       hooks: { shortcuts: promptShortcutsStore },
     }),
   }, PromptShortcutsSection))
+  ctx.slots.inject('settings.section', () => ctx.slots.register({
+    name: 'settings.section',
+    id: 'usage-quota',
+    order: 45,
+    label: () => (t('title') === '设置' ? '用量与配额' : 'Usage & Quota'),
+    locale: NS,
+  }, UsageQuotaSection))
   // The page's module system applies no plugin update from another Host release; this dialog offers the reload.
   const releasePromptInjected = (): HostReleasePromptInjected => ({
     dismissRelease: () => { ctx.modules.entries.dismissRelease() },

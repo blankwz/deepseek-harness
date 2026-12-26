@@ -1,0 +1,228 @@
+.sectionPage {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.heading {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--dsw-alias-text-primary, inherit);
+}
+
+.lead {
+  margin: 0;
+  font-size: 13px;
+  color: var(--dsw-alias-text-secondary, #6b7280);
+}
+
+.machineCard {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 12px;
+  border: 1px solid var(--dsw-alias-border-l2, rgba(128, 128, 128, 0.24));
+  background: var(--dsw-alias-bg-elevated, var(--dsw-alias-bg-base, #ffffff));
+}
+
+.machineHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.machineTitleRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  background: #16a34a;
+}
+
+.dotOffline {
+  background: #9ca3af;
+}
+
+.machineName {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--dsw-alias-text-primary, inherit);
+}
+
+.machineMeta {
+  font-size: 12px;
+  color: var(--dsw-alias-text-secondary, #6b7280);
+}
+
+.providersGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.providerBox {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--dsw-alias-border-l2, rgba(128, 128, 128, 0.2));
+  background: var(--dsw-alias-bg-subtle, rgba(128, 128, 128, 0.06));
+}
+
+.providerHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--dsw-alias-text-primary, inherit);
+}
+
+.providerTag {
+  font-size: 11px;
+  font-weight: 500;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--dsw-alias-border-l2, rgba(128, 128, 128, 0.28));
+  color: var(--dsw-alias-text-secondary, #6b7280);
+}
+
+.windowRow {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.windowTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--dsw-alias-text-secondary, #6b7280);
+  font-variant-numeric: tabular-nums;
+}
+
+.barTrack {
+  height: 6px;
+  width: 100%;
+  border-radius: 999px;
+  background: rgba(128, 128, 128, 0.18);
+  overflow: hidden;
+}
+
+.barFillOk {
+  height: 100%;
+  border-radius: 999px;
+  background: #16a34a;
+}
+
+.barFillWarn {
+  height: 100%;
+  border-radius: 999px;
+  background: #d97706;
+}
+
+.barFillDanger {
+  height: 100%;
+  border-radius: 999px;
+  background: #dc2626;
+}
+
+.windowReset {
+  font-size: 11px;
+  color: var(--dsw-alias-text-secondary, #6b7280);
+}
+
+.calendarCard {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 12px;
+  border: 1px solid var(--dsw-alias-border-l2, rgba(128, 128, 128, 0.24));
+  background: var(--dsw-alias-bg-elevated, var(--dsw-alias-bg-base, #ffffff));
+}
+
+.kpiRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.kpiItem {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.kpiLabel {
+  font-size: 11px;
+  color: var(--dsw-alias-text-secondary, #6b7280);
+}
+
+.kpiValue {
+  font-size: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-text-primary, inherit);
+}
+
+.heatmapScroller {
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+
+.heatmapGrid {
+  display: grid;
+  grid-template-rows: repeat(7, 10px);
+  grid-auto-flow: column;
+  gap: 4px;
+}
+
+.cell {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: rgba(128, 128, 128, 0.14);
+}
+
+.level1 {
+  background: rgba(37, 99, 235, 0.28);
+}
+
+.level2 {
+  background: rgba(37, 99, 235, 0.52);
+}
+
+.level3 {
+  background: rgba(37, 99, 235, 0.76);
+}
+
+.level4 {
+  background: #2563eb;
+}
